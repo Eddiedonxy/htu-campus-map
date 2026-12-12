@@ -11,13 +11,31 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from '../vendor/three/jsm/environments/RoomEnvironment.js';
 import { buildVBlock } from './models/vblock.js';
-import { buildAuditorium, buildGate, buildFence } from './models/buildings.js';
+import { buildAuditorium, buildGate, buildFence, buildFlagpoles } from './models/buildings.js';
 import { addNature, grassTexture, paverTexture, asphaltTexture, noiseTexture, cloudTexture } from './models/nature.js';
-import { Builder } from './models/kit.js';
+import { Builder, weather } from './models/kit.js';
 import { EffectComposer } from '../vendor/three/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/three/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/three/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from '../vendor/three/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from '../vendor/three/jsm/postprocessing/ShaderPass.js';
+
+// Final look: gentle filmic contrast, warm highlights, cool shadows and a soft vignette.
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.06);                                  // a touch more colour
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.18);                  // soft S-curve
+      c += vec3(0.018, 0.008, -0.012) * smoothstep(0.45, 1.0, l);  // warm highlights
+      c += vec3(-0.008, 0.0, 0.014) * (1.0 - smoothstep(0.0, 0.4, l)); // cool shadows
+      vec2 d = vUv - 0.5; c *= 1.0 - 0.22 * smoothstep(0.35, 0.95, length(d * vec2(1.25, 1.0)));
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`,
+};
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -27,12 +45,12 @@ const C = { wine: 0x6d1a2a, gold: 0xf3b61f };
 // pos = label anchor / camera target, door = where walking routes end.
 export const PLACES = {
   GATE: { pos: [-4.35, 0], door: [0, -3], h: 10, view: { dist: 50, az: 20, el: 14 } },
-  V: { pos: [17, -50], door: [8.4, -75.5], h: 18, view: { dist: 78, az: 262, el: 12 } },
+  V: { pos: [18.5, -55], door: [8.4, -75.5], h: 18, view: { dist: 78, az: 262, el: 12 } },
   AUD: { pos: [-43, -28], door: [-43, -52], h: 24, view: { dist: 92, az: 120, el: 16 } },
 };
 // Ground footprints for the mini-map: [x0, z0, x1, z1].
 export const FOOTPRINTS = {
-  GATE: [-13.5, -1, 5, 1], V: [8.9, -91, 23.5, -18], AUD: [-63, -50, -18, -11],
+  GATE: [-13.5, -1, 5, 1], V: [8.3, -92, 27.5, -19], AUD: [-70, -50, -18, -9],
 };
 export const BOUNDS = { x0: -150, x1: 70, z0: -180, z1: 60 };
 
@@ -82,15 +100,25 @@ export function route(fromId, toId) {
 
 function makeMaterials(env) {
   const S = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .85, metalness: 0, ...o });
-  const wallTex = noiseTexture([226, 192, 138], 7, 256, 5000, [6, 6]);
+  const wallTex = noiseTexture([218, 198, 162], 7, 256, 5000, [6, 6]);
   const audTex = noiseTexture([246, 232, 196], 6, 256, 5000, [6, 6]);
   return {
     // V Block: warm tan with lighter trim, as in DNY's reference render
-    wall: S(0xffffff, { map: wallTex, roughness: .88 }),
-    trim: S(0xf4e6c6, { roughness: .8 }),
-    trimDark: S(0xb59b74, { roughness: .9 }),
-    shade: S(0xffffff, { map: noiseTexture([206, 172, 120], 6, 256, 4000, [6, 6]), roughness: .9 }),
-    roof: S(0xb9ad9a, { roughness: .95 }),
+    wall: weather(S(0xffffff, { map: wallTex, roughness: .88 }), { storey: 3.4, streak: .26, ground: .22, blotch: .11, top: 15.2, topStain: .4 }),
+    trim: weather(S(0xf1e6cc, { roughness: .8 }), { storey: 3.4, streak: .1, ground: .1, blotch: .04 }),
+    trimDark: S(0xa89473, { roughness: .9 }),
+    shade: weather(S(0xffffff, { map: noiseTexture([200, 178, 136], 6, 256, 4000, [6, 6]), roughness: .9 }), { storey: 3.4, streak: .12, ground: .15, blotch: .05 }),
+    parapet: weather(S(0xf2ece0, { roughness: .78 }), { storey: 3.4, streak: .14, ground: .05, blotch: .05 }),
+    winFrame: S(0x2c2824, { roughness: .45, metalness: .3 }),
+    vglass: new THREE.MeshPhysicalMaterial({ color: 0x4a5866, roughness: .08, metalness: .25, envMapIntensity: 2.4, clearcoat: 1 }),
+    grille: S(0xf4f4f0, { roughness: .4, metalness: .2 }),
+    doorPanel: S(0x6a442a, { roughness: .55 }),
+    pipe: S(0xd9d4c8, { roughness: .5 }),
+    stain: S(0x6f6656, { roughness: 1, transparent: true, opacity: .35, depthWrite: false }),
+    paving: S(0xb9b2a5, { roughness: .95 }),
+    mastRed: S(0xc9372c, { roughness: .5, metalness: .4 }),
+    lampHead: S(0x30343a, { roughness: .4, metalness: .5, emissive: 0x000000 }),
+    roof: S(0xa9a397, { roughness: .9 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0x1b3f7c, roughness: .06, metalness: .35, envMapIntensity: 1.8, clearcoat: .8 }),
     frame: S(0xf5f5f2, { roughness: .45 }),
     sill: S(0xefe2c2),
@@ -100,13 +128,17 @@ function makeMaterials(env) {
     mast: S(0xdfe2e6, { metalness: .6, roughness: .4 }),
     antenna: S(0xf4f4f4, { roughness: .5 }),
     // auditorium: lighter cream
-    audWall: S(0xffffff, { map: audTex, roughness: .85 }),
-    audTrim: S(0xfaf2dc, { roughness: .8 }),
+    audWall: weather(S(0xffffff, { map: audTex, roughness: .85 }), { storey: 3.7, streak: .22, ground: .18, blotch: .08, top: 16.5, topStain: .55 }),
+    audTrim: weather(S(0xfaf2dc, { roughness: .8 }), { storey: 3.7, streak: .14, ground: .1, blotch: .05, top: 16.6, topStain: .45 }),
+    duct: S(0x3a3a3c, { roughness: .6, metalness: .3 }),
+    acBox: S(0x8e8f8c, { roughness: .5, metalness: .4 }),
     audTrimDark: S(0xc9b88f),
     // gate, fences
     gateWhite: S(0xf6f5f0, { roughness: .7 }),
     blue: S(0x1d3f9a, { roughness: .5, metalness: .3 }),
     doorYellow: S(0xd9b24a, { roughness: .6 }),
+    doorYellowDark: S(0xc49a35, { roughness: .6 }),
+    gateTrim: S(0xc9ccd2, { roughness: .6 }),
     fenceWall: S(0xf2e8cf, { roughness: .9 }),
     fenceCap: S(0xfaf5e8, { roughness: .8 }),
     rail: S(0x7b4a2a, { roughness: .55 }),
@@ -130,7 +162,7 @@ export function createCampus({ host, onPick, onHover }) {
   Object.assign(controls, { enableDamping: true, dampingFactor: .08, maxPolarAngle: Math.PI * .485, minDistance: 12, maxDistance: 420, screenSpacePanning: false, zoomToCursor: true });
 
   // Sky: a bright tropical gradient dome (not tone-mapped) and neutral image-based light
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(40), THREE.MathUtils.degToRad(-58));
+  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(47), THREE.MathUtils.degToRad(-72));
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
     uniforms: { top: { value: new THREE.Color(0x1f6fd6) }, mid: { value: new THREE.Color(0x5aa3ec) }, bottom: { value: new THREE.Color(0xd6e8f6) } },
@@ -148,7 +180,7 @@ export function createCampus({ host, onPick, onHover }) {
   sun.castShadow = true; sun.shadow.mapSize.set(phone() ? 2048 : 4096, phone() ? 2048 : 4096);
   Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 50, far: 700 });
   sun.shadow.bias = -0.00025; sun.shadow.normalBias = .04; sun.shadow.radius = 3; scene.add(sun);
-  scene.add(new THREE.HemisphereLight(0xbfdcff, 0x8c7a55, .75));
+  scene.add(new THREE.HemisphereLight(0xc4dcf7, 0x8f7c5a, .8));
 
   // a few soft clouds
   const ct = cloudTexture();
@@ -169,7 +201,7 @@ export function createCampus({ host, onPick, onHover }) {
 
   // ---------- ground ----------
   flat(1600, 1600, new THREE.MeshStandardMaterial({ map: noiseTexture([122, 146, 80], 14, 256, 9000, [160, 160]), roughness: 1 }), -40, -60, 0);
-  flat(100, 92, new THREE.MeshStandardMaterial({ map: grassTexture([120, 158, 70], [10, 9]), roughness: 1 }), -60, -104, .03);   // the field
+  flat(100, 92, new THREE.MeshStandardMaterial({ map: grassTexture([124, 154, 74], [5, 4.5]), roughness: 1 }), -60, -104, .03);   // the field
   flat(15, 80, new THREE.MeshStandardMaterial({ map: grassTexture([96, 150, 58], [2, 9]), roughness: 1 }), 15.5, -55, .03);       // V Block lawn
 
   // ---------- the road (as seen in the walk video) ----------
@@ -206,6 +238,7 @@ export function createCampus({ host, onPick, onHover }) {
   buildFence(F, M, 7, -6, 7, -73.5); buildFence(F, M, 7, -77.5, 7, -92);            // V Block wall along the pavement (gap at the entrance)
   buildFence(F, M, -10, -8, -10, -94); buildFence(F, M, -10, -98, -10, -146);        // left side, gap at the crossing
   buildFence(F, M, 11, 0, 40, 0); buildFence(F, M, -19.5, 0, -60, 0);                // front wall either side of the gate
+  buildFlagpoles(F, M, -6.6, [-5, -6.6, -8.2]);                                       // three flagpoles just inside the gate (IMG_3584)
   scene.add(F.build());
 
   // ---------- buildings ----------
@@ -233,7 +266,7 @@ export function createCampus({ host, onPick, onHover }) {
   for (const x of [-26, -32, -54, -60]) shrubs.push([x, -51, .8]);
   addNature(scene, {
     trees: [[26, -98, 1.2], [20, -104, 1], [30, -10, 1.1], [32, -40, 1], [-75, -20, 1.2], [-70, -60, 1.1], [-25, -125, 1.2], [-60, -150, 1.3], [-95, -110, 1.3], [-20, -150, 1.1], [-85, -150, 1.2], [-105, -75, 1.2], [36, -75, 1.1], [-35, 12, 1], [-60, 15, 1.1], [30, 15, 1.1]],
-    palms: [[-29, -52, 1], [-58, -51, .9], [13.5, -22, .9], [13.5, -60, .95], [-16, -20, .85]],
+    palms: [[-29, -52, 1], [-58, -51, .9], [9, -24, .7], [9, -61, .75], [-16, -20, .85]],
     shrubs,
     flowers: [[8.4, -30], [8.4, -55], [-29, -51], [-57, -51]],
   });
@@ -246,8 +279,16 @@ export function createCampus({ host, onPick, onHover }) {
     aoPass = new GTAOPass(scene, camera, W(), H());
     aoPass.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 2, scale: 1.1, samples: 16 });
     aoPass.blendIntensity = .85;
+    // keep sprites (clouds) and transparent overlays (lettering, stains) out of the AO depth/normal pass
+    aoPass._overrideVisibility = function () {
+      const cache = this._visibilityCache;
+      this.scene.traverse(o => {
+        if ((o.isPoints || o.isLine || o.isSprite || (o.isMesh && o.material && o.material.transparent)) && o.visible) { o.visible = false; cache.push(o); }
+      });
+    };
     composer.addPass(aoPass);
     composer.addPass(new OutputPass());
+    composer.addPass(new ShaderPass(GradeShader));
   }
   const render = () => composer ? composer.render() : renderer.render(scene, camera);
 
@@ -399,6 +440,11 @@ export function createCampus({ host, onPick, onHover }) {
     look(x, y, z, d, az, el) { flyTo(new THREE.Vector3(x, y, z), d, az, el, 0); }, select, showRoute, clearRoute, setTopDown,
     pause(p) { paused = p; },
     stop: stopTween,
+    // Test/showcase hook: put the camera at an exact eye point, no UI offset.
+    shot(eye, at, fov = 38) {
+      stopTween(); camera.clearViewOffset(); camera.fov = fov; camera.updateProjectionMatrix();
+      camera.position.set(...eye); controls.target.set(...at); camera.lookAt(...at);
+    },
     get selected() { return selected; },
   };
 }

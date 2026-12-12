@@ -12,7 +12,9 @@ function blob(r, detail = 2, lump = .22) {
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const n = Math.sin(v.x * 1.7 + seed) * Math.cos(v.y * 2.1 + seed * .7) * Math.sin(v.z * 1.9 + seed * 1.3);
-    v.multiplyScalar(1 + n * lump + (rnd() - .5) * lump * .5);
+    // deterministic per-position jitter, so shared corners move together (no cracks)
+    const h = Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719 + seed) * 43758.5453, j = h - Math.floor(h);
+    v.multiplyScalar(1 + n * lump + (j - .5) * lump * .5);
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
@@ -142,7 +144,7 @@ export function grassTexture(base = [104, 150, 60], repeat = [1, 1]) {
   const g = c.getContext('2d'); g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 40; i++) { // soft patches
     const x = rnd() * 512, y = rnd() * 512, r = 30 + rnd() * 90, l = (rnd() - .5) * 26;
-    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${base[0] + l + 10},${base[1] + l},${base[2] + l - 6},.45)`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${base[0] + l + 10},${base[1] + l},${base[2] + l - 6},.22)`); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
   for (let i = 0; i < 14000; i++) { const l = (rnd() - .5) * 46; g.fillStyle = `rgb(${base[0] + l * .8 | 0},${base[1] + l | 0},${base[2] + l * .5 | 0})`; g.fillRect(rnd() * 512, rnd() * 512, 1, 2 + rnd() * 2); }

@@ -4,170 +4,360 @@ import { Builder, windowUnit, grille, louvre, textTexture } from './kit.js';
 
 function glassBlockTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d'); g.fillStyle = '#e9efee'; g.fillRect(0, 0, 128, 128);
+  const g = c.getContext('2d'); g.fillStyle = '#e2e5e0'; g.fillRect(0, 0, 128, 128);
   for (let x = 0; x < 128; x += 16) for (let y = 0; y < 128; y += 16) {
-    const gr = g.createLinearGradient(x, y, x + 16, y + 16); gr.addColorStop(0, '#b8d3dc'); gr.addColorStop(.5, '#d9e9ee'); gr.addColorStop(1, '#9fbfcb');
+    const gr = g.createLinearGradient(x, y, x + 16, y + 16); gr.addColorStop(0, '#93b3c2'); gr.addColorStop(.5, '#c3d8df'); gr.addColorStop(1, '#7f9fb0');
     g.fillStyle = gr; g.fillRect(x + 1.5, y + 1.5, 13, 13);
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 
 // ---------- G. M. Afeti Auditorium ----------
-// Local frame: front (pediment, portico) at z = 0 facing +z, width along x from -20 to 20, depth to z = -34.
+// Surveyed from DNY's photos IMG_3579 (front, facing the field) and IMG_3587 (side facing the road).
+// Local frame: front (pediment, portico) at z = 0 facing +z; main body x -20..16, back to z = -34.
+// The road side is local -x.
+//  - Front: 4 storeys with cream floor bands and pilasters. Small square windows in pairs on the
+//    left bays, wide dark-framed ribbon windows on the right bays and right across the top floor.
+//  - Roof: a deep flat attic band with rounded corners, a big gable rising behind it with a deep
+//    rake trim, vertical joints on its face, and dark ducts and AC boxes along its foot.
+//  - Portico: three round columns at ground and on the first floor, a balcony whose parapet has
+//    three rows of slots and rounded ends, and a pediment with "G. M. AFETI / AUDITORIUM" in blue.
+//  - Glass-block towers: one at the front-right corner, two on the road side, each with cream
+//    floor bands, mullions and a solid cap above the roof.
+//  - Road side between the towers: faceted three-tier balconies on thin round columns with white
+//    railings, and "G. M. AFETI AUDITORIUM" in blue on the fascia.
 export function buildAuditorium(M) {
   const B = new Builder();
-  const SH = 3.7, ST = 4, H = SH * ST, W = 40, D = 34, X0 = -W / 2;
+  const SH = 3.7, ST = 4, H = SH * ST, X0 = -20, X1 = 16, D = 34, AT = 1.7;
   const m = { ...M, wall: M.audWall, trim: M.audTrim, trimDark: M.audTrimDark };
+  const dk = { ...m, frame: M.winFrame, glass: M.vglass, sill: m.trim };
+  const gbMat = M.glassBlock || new THREE.MeshPhysicalMaterial({ map: glassBlockTexture(), roughness: .18, clearcoat: .7, envMapIntensity: 1.4 });
 
-  // front facade with pilasters and window bands
-  B.push(X0, 0, 0);
+  // horizontal slab from a polygon in plan (points are [x, z]), top at y
+  const slab = (mat, pts, y, t) => {
+    const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (const [x, z] of pts.slice(1)) sh.lineTo(x, z);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false, curveSegments: 16 }); g.rotateX(Math.PI / 2);
+    B.add(mat, g, new THREE.Matrix4().setPosition(0, y, 0));
+  };
+  // rounded rectangle path in plan, radii per corner [frontLeft, frontRight, backRight, backLeft]
+  const rrect = (P, x0, z0, x1, z1, r) => {
+    P.moveTo(x0 + r[0], z0); P.lineTo(x1 - r[1], z0); if (r[1]) P.absarc(x1 - r[1], z0 - r[1], r[1], Math.PI / 2, 0, true);
+    P.lineTo(x1, z1 + r[2]); if (r[2]) P.absarc(x1 - r[2], z1 + r[2], r[2], 0, -Math.PI / 2, true);
+    P.lineTo(x0 + r[3], z1); if (r[3]) P.absarc(x0 + r[3], z1 + r[3], r[3], -Math.PI / 2, -Math.PI, true);
+    P.lineTo(x0, z0 - r[0]); if (r[0]) P.absarc(x0 + r[0], z0 - r[0], r[0], Math.PI, Math.PI / 2, true);
+  };
+  // attic band: a ring with rounded corners, top at y
+  const attic = (x0, z0, x1, z1, r, y, h, t = .4) => {
+    const sh = new THREE.Shape(); rrect(sh, x0, z0, x1, z1, r);
+    const hole = new THREE.Path(); rrect(hole, x0 + t, z0 - t, x1 - t, z1 + t, r.map(v => Math.max(0, v - t)));
+    sh.holes.push(hole);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 18 }); g.rotateX(Math.PI / 2);
+    B.add(m.wall, g, new THREE.Matrix4().setPosition(0, y, 0));
+    const cap = new THREE.Shape(); rrect(cap, x0 - .08, z0 + .08, x1 + .08, z1 - .08, r.map(v => v ? v + .08 : 0));
+    const ch = new THREE.Path(); rrect(ch, x0 + t - .05, z0 - t + .05, x1 - t + .05, z1 + t - .05, r.map(v => Math.max(0, v - t + .05))); cap.holes.push(ch);
+    const cg = new THREE.ExtrudeGeometry(cap, { depth: .14, bevelEnabled: false, curveSegments: 18 }); cg.rotateX(Math.PI / 2);
+    B.add(m.trim, cg, new THREE.Matrix4().setPosition(0, y + .14, 0));
+  };
+  const ribbon = (x, y, z, w, h) => windowUnit(B, dk, x, y, z, w, h, { cols: Math.max(2, Math.round(w / 1.05)) });
+  const small = (x, y, z, s = .78) => windowUnit(B, dk, x, y, z, s, s, { cols: 2, transom: false });
+
+  // ---------- front facade ----------
+  const P = [-20, -15, -10.5, -5.5, 6.5, 9.5, 16]; // pilaster lines (portico sits over -5.5..6.5)
+  B.push(0, 0, 0);
   {
-    const holes = [], wins = [];
+    const holes = [], fills = [];
     for (let k = 0; k < ST; k++) {
       const y = k * SH;
-      // side bays: two small windows each; centre: wide ribbon windows on upper floors
-      for (const x of [1.6, 4.4, W - 5.6, W - 2.8]) { const o = { x, y: y + 1.1, w: 1.2, h: 1.4 }; holes.push(o); wins.push([o, 1]); }
-      if (k >= 2) for (let i = 0; i < 5; i++) { const o = { x: 8.2 + i * 4.8, y: y + .8, w: 4.2, h: 2.1 }; holes.push(o); wins.push([o, 3]); }
-      else if (k === 1) for (const x of [8.2, 27.6]) { const o = { x, y: y + .9, w: 4.2, h: 1.7 }; holes.push(o); wins.push([o, 3]); }
-      else for (const x of [8.2, 27.6]) { const o = { x, y: y + 1.0, w: 4.2, h: 1.5 }; holes.push(o); wins.push([o, 3]); }
+      for (let i = 0; i < P.length - 1; i++) {
+        const a = P[i] + .5, b = P[i + 1] - .5, w = b - a;
+        const centre = P[i] === -5.5;
+        if (centre) {
+          if (k === 3) { holes.push({ x: a + 20, y: y + .85, w, h: 1.75 }); fills.push(['r', a, y + .85, w, 1.75]); }
+          if (k === 0) { holes.push({ x: a + 20 + 1, y: 0, w: w - 2, h: 2.9 }); fills.push(['door', a + 1, 0, w - 2, 2.9]); }
+          continue;
+        }
+        const left = P[i] < -5;
+        if (k === 3 && P[i] !== -20 || !left) { holes.push({ x: a + 20, y: y + .85, w, h: 1.75 }); fills.push(['r', a, y + .85, w, 1.75]); }
+        else {
+          const n = Math.max(2, Math.floor(w / 1.45)), sp = w / n;
+          for (let j = 0; j < n; j++) { const x = a + j * sp + (sp - .78) / 2; holes.push({ x: x + 20, y: y + 1.25, w: .78, h: .78 }); fills.push(['s', x, y + 1.25]); }
+        }
+      }
     }
-    holes.push({ x: W / 2 - 5, y: 0, w: 10, h: 3.2 });
-    B.wall(m.wall, W, H, .35, holes);
-    for (const [o, cols] of wins) windowUnit(B, m, o.x, o.y, -.2, o.w, o.h, { cols, transom: o.h > 1.6 });
-    // entrance doors behind the portico
-    B.box(m.glass, 10, 3.2, .05, W / 2, 1.6, -.6);
-    for (let i = 0; i <= 5; i++) B.box(m.frame, .08, 3.2, .1, W / 2 - 5 + i * 2, 1.6, -.55);
+    B.push(X0, 0, 0); B.wall(m.wall, X1 - X0, H, .35, holes); B.pop();
+    for (const [t, x, y, w, h] of fills) {
+      if (t === 'r') ribbon(x, y, -.18, w, h);
+      else if (t === 's') small(x, y, -.18);
+      else {
+        B.box(M.vglass, w, h, .05, x + w / 2, h / 2, -.3);
+        for (let i = 0; i <= 6; i++) B.box(M.winFrame, .07, h, .1, x + i * w / 6, h / 2, -.25);
+        B.box(M.winFrame, w, .08, .1, x + w / 2, h - .04, -.25); B.box(M.winFrame, w, .08, .1, x + w / 2, 2.2, -.25);
+      }
+    }
     // pilasters and floor bands
-    for (const x of [0, 7, 13, 18, 22, 27, 33, W]) B.box(m.wall, .55, H + .3, .3, x, (H + .3) / 2, .12);
-    for (let k = 1; k <= ST; k++) B.box(m.trim, W + .3, .28, .3, W / 2, k * SH - .1, .12);
+    for (const x of P) B.box(m.trim, .5, H, .22, x, H / 2, .1);
+    for (let k = 1; k < ST; k++) B.box(m.trim, X1 - X0 + .3, .5, .26, (X0 + X1) / 2, k * SH - .15, .12);
+    B.box(m.trimDark, X1 - X0, .3, .3, (X0 + X1) / 2, .15, .05);
+    // AC units right of the portico (seen in IMG_3579)
+    for (const [x, y] of [[8.6, SH + 2.6], [9.9, 2 * SH + 2.6]]) { B.box(m.frame, .85, .58, .3, x, y, .3); B.box(m.dark, .5, .4, .02, x + .1, y, .46); }
   }
   B.pop();
-  // body
-  B.box(m.wall, W, H, D - .35, 0, H / 2, -.35 - (D - .35) / 2);
-  // side and back facades: rows of windows
-  for (const [px, rot] of [[W / 2, Math.PI / 2], [-W / 2, -Math.PI / 2]]) {
-    B.push(px, 0, rot > 0 ? 0 : -D, rot);
-    for (let k = 0; k < ST; k++) for (let i = 0; i < 7; i++) windowUnit(B, m, (rot > 0 ? -D : 0) + 2.3 + i * 4.6, k * SH + 1.0, .06, 2.4, 1.6, { cols: 2 });
-    for (let k = 1; k <= ST; k++) B.box(m.trim, D + .3, .28, .3, rot > 0 ? -D / 2 : D / 2, k * SH - .1, .1);
+  B.box(m.wall, X1 - X0, H, D - .35, (X0 + X1) / 2, H / 2, -.35 - (D - .35) / 2);
+
+  // ---------- roof: attic band with rounded corners and the big gable behind ----------
+  attic(X0 - .3, .3, X1 + .3, -D - .3, [1.8, 0, 0, 1.8], H + AT, AT);
+  B.box(m.roof, X1 - X0, .1, D, (X0 + X1) / 2, H + .3, -D / 2);
+  {
+    const gx0 = -15.2, gx1 = 16.2, cx = (gx0 + gx1) / 2, hw = (gx1 - gx0) / 2, rise = 6.2, gz = -2.4, y0 = H + 1.35, ov = .9;
+    // roof planes running back from the gable
+    const s = new THREE.Shape(); s.moveTo(-hw - ov, 0); s.lineTo(0, rise + .25); s.lineTo(hw + ov, 0); s.lineTo(hw + ov, -.3); s.lineTo(0, rise - .2); s.lineTo(-hw - ov, -.3);
+    B.add(m.roof, new THREE.ExtrudeGeometry(s, { depth: D - 3, bevelEnabled: false }), new THREE.Matrix4().setPosition(cx, y0, -D + .8));
+    // gable face with vertical joints
+    const gs = new THREE.Shape(); gs.moveTo(-hw, 0); gs.lineTo(0, rise); gs.lineTo(hw, 0);
+    B.add(m.wall, new THREE.ExtrudeGeometry(gs, { depth: .3, bevelEnabled: false }), new THREE.Matrix4().setPosition(cx, y0, gz - .3));
+    for (const dx of [-5.6, 5.4]) { const hh = rise * (1 - Math.abs(dx) / hw); B.box(m.trimDark, .12, hh, .06, cx + dx, y0 + hh / 2, gz + .02); }
+    B.box(m.trimDark, 2 * hw * .55, .1, .06, cx, y0 + rise * .45, gz + .02);
+    // deep rake trim
+    const rs = new THREE.Shape(); rs.moveTo(-hw - ov, -.1); rs.lineTo(0, rise + .45); rs.lineTo(hw + ov, -.1); rs.lineTo(hw + ov - .5, -.45); rs.lineTo(0, rise - .25); rs.lineTo(-hw - ov + .5, -.45);
+    B.add(m.trim, new THREE.ExtrudeGeometry(rs, { depth: 1.3, bevelEnabled: false }), new THREE.Matrix4().setPosition(cx, y0, gz - .5));
+    // dark ducts with rounded ends and AC boxes along the foot of the gable
+    for (const [a, b] of [[-12.8, -5.4], [3.6, 12.6]]) {
+      const len = b - a, mid = (a + b) / 2;
+      B.box(M.duct, len - 1.2, 1.2, 1.2, mid, y0 + .6, gz + .7);
+      for (const e of [a + .6, b - .6]) { const c = new THREE.CylinderGeometry(.6, .6, 1.2, 18); c.rotateX(Math.PI / 2); B.add(M.duct, c, new THREE.Matrix4().setPosition(e, y0 + .6, gz + .7)); }
+    }
+    for (const x of [-11, 5.3]) { B.box(M.acBox, 2.2, 1.0, .9, x, y0 + .5, gz + 1.5); for (let i = 0; i < 6; i++) B.box(M.duct, .05, .8, .02, x - .9 + i * .36, y0 + .5, gz + 1.96); }
+  }
+
+  // ---------- portico ----------
+  {
+    const cx = .5, pw = 13.4, pz = 5.0, cols = [-6, 0, 6];
+    const roundCol = (x, y, h, r = .32) => {
+      B.cyl(m.trim, r, r, h, cx + x, y + h / 2, pz - .5, 20);
+      B.cyl(m.trim, r + .22, r, .35, cx + x, y + h - .18, pz - .5, 20);   // flared capital
+      B.cyl(m.trim, r + .1, r + .12, .25, cx + x, y + .12, pz - .5, 20);
+    };
+    for (const x of cols) roundCol(x, 0, SH - .3);
+    // first-floor balcony: slab, rounded ends, slotted parapet
+    const bal = new THREE.Shape(); bal.moveTo(-pw / 2, 0); bal.lineTo(-pw / 2, pz - 1); bal.absarc(-pw / 2 + 1, pz - 1, 1, Math.PI, Math.PI / 2, true);
+    bal.lineTo(pw / 2 - 1, pz); bal.absarc(pw / 2 - 1, pz - 1, 1, Math.PI / 2, 0, true); bal.lineTo(pw / 2, 0);
+    const pts = bal.getPoints(12);
+    slab(m.trim, pts.map(p => [p.x + cx, p.y]), SH + .1, .5);
+    // parapet: walk the outline and place slotted panels
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], len = Math.hypot(b.x - a.x, b.y - a.y); if (len < .05) continue;
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      B.push(cx + a.x, SH + .1, a.y, -ang);
+      if (len > 2) {
+        const holes = []; const n = Math.floor(len / .9);
+        for (let r = 0; r < 3; r++) for (let j = 0; j < n; j++) holes.push({ x: .2 + j * (len - .4) / n + .12, y: .22 + r * .26, w: (len - .4) / n - .24, h: .1 });
+        B.push(0, 0, .14); B.wall(m.trim, len, 1.05, .14, holes); B.pop();
+      } else B.box(m.trim, len + .02, 1.05, .14, len / 2, .52, .07);
+      B.box(m.trim, len + .04, .1, .3, len / 2, 1.1, .05);
+      B.pop();
+    }
+    for (const x of cols) roundCol(x, SH + .1, SH - .4, .28);
+    // pediment: base cornice, tympanum, raking cornice, soffit
+    const py = 2 * SH - .3, rise = 3.3, hw = pw / 2 + .2;
+    B.box(m.trim, pw + .8, .55, pz + .4, cx, py, pz / 2);
+    B.box(M.shade, pw, .05, pz, cx, py - .3, pz / 2);
+    const ts = new THREE.Shape(); ts.moveTo(-hw + .4, 0); ts.lineTo(0, rise - .35); ts.lineTo(hw - .4, 0);
+    B.add(m.wall, new THREE.ExtrudeGeometry(ts, { depth: pz - .4, bevelEnabled: false }), new THREE.Matrix4().setPosition(cx, py + .27, 0));
+    const rk = new THREE.Shape(); rk.moveTo(-hw - .3, 0); rk.lineTo(0, rise + .15); rk.lineTo(hw + .3, 0); rk.lineTo(hw - .4, 0); rk.lineTo(0, rise - .45); rk.lineTo(-hw + .4, 0);
+    B.add(m.trim, new THREE.ExtrudeGeometry(rk, { depth: pz + .5, bevelEnabled: false }), new THREE.Matrix4().setPosition(cx, py + .27, -.3));
+  }
+
+  // ---------- road side (local -x) ----------
+  const TZ = [-9.5, -29.5], TR = 3.3, TXC = X0 - .6;
+  {
+    // front part: small windows; back part: plain wall (as photographed)
+    B.push(X0, 0, -D, -Math.PI / 2);
+    for (let k = 0; k < ST; k++) for (const lx of [D - 3.0, D - 1.6]) small(lx - .39, k * SH + 1.25, .1);
     B.pop();
+    for (let k = 1; k < ST; k++) B.box(m.trim, .26, .5, 2.9, X0 - .12, k * SH - .15, -1.45);
+    // faceted balconies between the towers
+    const zA = TZ[0] - TR + .3, zB = TZ[1] + TR - .3, zM = (zA + zB) / 2, xo = X0 - 2.2, xm = X0 - 3.6;
+    const edge = [[X0 - 1.2, zA], [xm, zM], [X0 - 1.2, zB]];
+    const plan = [[X0, zA], ...edge, [X0, zB]];
+    for (let k = 1; k < ST; k++) { slab(m.trim, plan, k * SH + .1, .35); }
+    slab(m.trim, plan, H + .3, .3);
+    // back wall of the balconies: windows and doors
+    B.push(X0, 0, zB, -Math.PI / 2);
+    for (let k = 0; k < ST; k++) {
+      const L = zA - zB; for (let i = 0; i < 4; i++) { const x = .9 + i * (L - 1.8) / 4; ribbon(x, k * SH + .9, .05, 2.3, 1.6); B.box(M.door, .95, 2.15, .05, x + 2.7, k * SH + 1.075, .03); }
+    }
+    B.pop();
+    // thin round columns, railings, fascia with lettering
+    for (let s = 0; s < 2; s++) {
+      const [ax, az] = edge[s], [bx, bz] = edge[s + 1], len = Math.hypot(bx - ax, bz - az), ang = Math.atan2(bz - az, bx - ax);
+      const n = Math.round(len / 3.2);
+      for (let i = 0; i <= n; i++) { const t = i / n; B.cyl(m.trim, .16, .16, H, ax + (bx - ax) * t, H / 2, az + (bz - az) * t, 12); }
+      B.push(ax, 0, az, -ang);
+      for (let k = 0; k < ST; k++) {
+        const y = k === 0 ? .05 : k * SH + .1;
+        for (let x = .1; x < len; x += .14) B.box(M.grille, .03, 1.0, .03, x, y + .5, 0);
+        B.box(M.grille, len, .06, .06, len / 2, y + 1.02, 0); B.box(M.grille, len, .05, .05, len / 2, y + .1, 0);
+      }
+      B.box(m.trim, len + .1, AT + .3, .3, len / 2, H + .3 + (AT - .3) / 2, -.1);
+      B.box(m.trimDark, len + .1, .12, .34, len / 2, H + .18, -.1);
+      B.pop();
+    }
   }
-  // back facade (faces the gate): window rows and floor bands
-  B.push(W / 2, 0, -D, Math.PI);
-  for (let k = 0; k < ST; k++) for (let i = 0; i < 8; i++) windowUnit(B, m, 2.2 + i * 4.75, k * SH + 1.0, .06, 2.4, 1.6, { cols: 2 });
-  for (let k = 1; k <= ST; k++) B.box(m.trim, W + .3, .28, .3, W / 2, k * SH - .1, .1);
+
+  // ---------- small wing beyond the front-right tower ----------
+  {
+    const wx0 = X1, wx1 = X1 + 6.5, wz0 = -3.2;
+    B.box(m.wall, wx1 - wx0, H, D + wz0, (wx0 + wx1) / 2, H / 2, wz0 - (D + wz0) / 2);
+    for (let k = 0; k < ST; k++) ribbon(wx0 + 3.6, k * SH + .85, wz0 + .06, 2.6, 1.7);
+    for (let k = 1; k < ST; k++) B.box(m.trim, wx1 - wx0, .5, .26, (wx0 + wx1) / 2, k * SH - .15, wz0 + .1);
+    attic(wx0 - .3, wz0 + .3, wx1 + .3, -D - .3, [0, 1.2, 0, 0], H + AT, AT);
+    B.box(m.roof, wx1 - wx0, .1, D + wz0, (wx0 + wx1) / 2, H + .3, wz0 - (D + wz0) / 2);
+  }
+
+  // ---------- side (+x) and back facades: plain rows of windows ----------
+  B.push(X1 + 6.5, 0, -3.2, Math.PI / 2);
+  for (let k = 0; k < ST; k++) for (let i = 0; i < 6; i++) windowUnit(B, dk, 1.5 + i * 4.8, k * SH + 1.0, .06, 2.4, 1.6, { cols: 3 });
   B.pop();
-  // gabled roof, ridge running front to back, with deep eaves and a gable wall
-  {
-    const rise = 8.5, ov = 1.4;
-    const s = new THREE.Shape(); s.moveTo(-W / 2 - ov, 0); s.lineTo(0, rise); s.lineTo(W / 2 + ov, 0); s.lineTo(W / 2 + ov, -.4); s.lineTo(0, rise - .55); s.lineTo(-W / 2 - ov, -.4);
-    const roof = new THREE.ExtrudeGeometry(s, { depth: D + 2 * ov, bevelEnabled: false });
-    B.add(m.roof, roof, new THREE.Matrix4().setPosition(0, H + .6, -D - ov));
-    const gs = new THREE.Shape(); gs.moveTo(-W / 2 + 1.2, 0); gs.lineTo(0, rise - .8); gs.lineTo(W / 2 - 1.2, 0);
-    const gable = new THREE.ExtrudeGeometry(gs, { depth: .3, bevelEnabled: false });
-    B.add(m.wall, gable, new THREE.Matrix4().setPosition(0, H + .6, -1.2));
-    for (const dx of [-8, 0, 8]) { B.box(m.dark, 4.2, 1.2, .1, dx, H + 2.6, -.85); for (let i = 0; i < 6; i++) B.box(m.trim, 4.2, .06, .14, dx, H + 2.1 + i * .2, -.82); }
-    B.box(m.trim, W + 1, .7, 1.2, 0, H + .35, -.6);
-    B.box(m.trim, W + 1, .7, 1.2, 0, H + .35, -D + .6);
-  }
-  // portico: columns, balcony with balustrade, pediment with the name
-  {
-    const pz = 5.2, pw = 14;
-    for (const x of [-6.4, -2.3, 2.3, 6.4]) B.box(m.trim, .7, SH, .7, x, SH / 2, pz - .4);
-    B.box(m.wall, pw, .45, pz + .3, 0, SH + .22, pz / 2 - .15);
-    B.box(m.trim, pw + .2, .12, .3, 0, SH + 1.25, pz - .1);
-    for (let x = -pw / 2 + .2; x <= pw / 2 - .2; x += .32) B.box(m.frame, .12, .8, .12, x, SH + .85, pz - .1);
-    B.box(m.frame, pw, .1, .2, 0, SH + .45, pz - .1);
-    for (const sx of [-1, 1]) for (let z = .4; z < pz - .2; z += .32) B.box(m.frame, .12, .8, .12, sx * (pw / 2 - .1), SH + .85, z);
-    // pediment carried on two short piers
-    for (const x of [-6.4, 6.4]) B.box(m.trim, .7, 2.2, .7, x, SH + 1.55, 1.2);
-    const ps = new THREE.Shape(); ps.moveTo(-7.4, 0); ps.lineTo(0, 3.4); ps.lineTo(7.4, 0);
-    B.add(m.wall, new THREE.ExtrudeGeometry(ps, { depth: 1.4, bevelEnabled: false }), new THREE.Matrix4().setPosition(0, SH + 2.65, .5));
-    const ts = new THREE.Shape(); ts.moveTo(-7.9, -.15); ts.lineTo(0, 3.65); ts.lineTo(7.9, -.15); ts.lineTo(7.4, -.15); ts.lineTo(0, 3.2); ts.lineTo(-7.4, -.15);
-    B.add(m.trim, new THREE.ExtrudeGeometry(ts, { depth: 1.5, bevelEnabled: false }), new THREE.Matrix4().setPosition(0, SH + 2.65, .45));
-    B.box(m.trim, 15.6, .35, 1.6, 0, SH + 2.5, 1.2);
-  }
+  B.push(X1 + 6.5, 0, -D, Math.PI);
+  for (let k = 0; k < ST; k++) for (let i = 0; i < 8; i++) windowUnit(B, dk, 2.2 + i * 5.2, k * SH + 1.0, .06, 2.4, 1.6, { cols: 3 });
+  for (let k = 1; k < ST; k++) B.box(m.trim, X1 + 6.5 - X0, .5, .26, (X1 + 6.5 - X0) / 2, k * SH - .15, .1);
+  B.pop();
+
+  // ---------- glass-block towers ----------
+  const tower = (x, z, r, h, cap, rows, segs = 9) => {
+    B.cyl(m.wall, r, r, h + cap, x, (h + cap) / 2, z, 40);
+    for (const [y0, rh] of rows) {
+      const dt = Math.PI * 2 / segs, gap = .16;
+      for (let i = 0; i < segs; i++) {
+        const g = new THREE.CylinderGeometry(r + .03, r + .03, rh, 6, 1, true, i * dt + gap / 2, dt - gap);
+        const uv = g.attributes.uv, arc = (dt - gap) * r;
+        for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * arc / 1.6, uv.getY(j) * rh / 1.6);
+        B.add(gbMat, g, new THREE.Matrix4().setPosition(x, y0 + rh / 2, z));
+      }
+      // cream sill and head bands
+      for (const yy of [y0 - .2, y0 + rh + .2]) B.cyl(m.trim, r + .14, r + .14, .4, x, yy, z, 40);
+    }
+    B.cyl(m.trim, r + .2, r + .2, .2, x, h + cap + .1, z, 40);
+    B.cyl(m.trimDark, r + .02, r + .02, .3, x, .15, z, 40);
+  };
+  const rowsFront = [[1.0, 1.9], [SH + .9, 1.9], [2 * SH + .9, 1.9], [3 * SH + .6, 2.6]];
+  const rowsSide = [[SH + .7, 2.2], [2 * SH + .7, 2.2], [3 * SH + .5, 2.6], [.9, 1.8]];
+  tower(X1 + 1.2, -1.2, 2.9, H, AT + 1.3, rowsFront);
+  for (const z of TZ) tower(TXC, z, TR, H, AT + 2.6, rowsSide);
+
   const group = B.build();
 
-  // glass-block towers: two at the front corners, two on the side that faces the main road (local -x)
-  const gbt = glassBlockTexture();
-  const tower = (x, z, r, h) => {
-    const t = gbt.clone(); t.needsUpdate = true; t.repeat.set(Math.round(r * 2 * Math.PI / 1.2), Math.round(h / 1.2));
-    const mat = new THREE.MeshPhysicalMaterial({ map: t, roughness: .25, metalness: 0, clearcoat: .6, envMapIntensity: 1.1 });
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40), mat); c.position.set(x, h / 2, z); c.castShadow = c.receiveShadow = true; group.add(c);
-    const ring = new THREE.CylinderGeometry(r + .12, r + .12, .32, 40);
-    for (let k = 1; k <= ST; k++) { const b = new THREE.Mesh(ring, m.trim); b.position.set(x, k * SH - .1, z); b.castShadow = true; group.add(b); }
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r + .25, r + .25, 1.2, 40), m.wall); cap.position.set(x, h + .6, z); cap.castShadow = true; group.add(cap);
-  };
-  tower(-W / 2 + 1.2, -1.6, 3.3, H + 1.6);
-  tower(W / 2 - 1.2, -1.6, 3.3, H + 1.6);
-  tower(-W / 2 - 1.4, -9.5, 3.5, H + 1.2);
-  tower(-W / 2 - 1.4, -25, 3.5, H + 1.2);
-
-  // road side between the two towers: three tiers of balconies with railings
-  const E = new Builder();
-  for (let k = 1; k < ST; k++) {
-    E.box(m.wall, 3.2, .3, 10.6, -W / 2 - 1.6, k * SH, -17.25);
-    E.box(m.frame, .06, .9, 10.6, -W / 2 - 3.15, k * SH + .6, -17.25);
-    for (let z = -22.3; z <= -12.2; z += .5) E.box(m.frame, .05, .9, .05, -W / 2 - 3.15, k * SH + .6, z);
-    for (const z of [-22.5, -17.25, -12]) E.box(m.trim, .5, SH, .5, -W / 2 - 3, k * SH + SH / 2, z);
+  // lettering
+  const blue = '#1f45b5';
+  const fname = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.55), new THREE.MeshStandardMaterial({ map: textTexture([{ text: 'G. M. AFETI', size: 118, y: 72 }, { text: 'AUDITORIUM', size: 118, y: 196 }], { w: 1024, h: 256, color: blue }), transparent: true, roughness: .5 }));
+  fname.position.set(.5, 2 * SH + 1.0, 4.63); group.add(fname);
+  {
+    const zA = TZ[0] - TR + .3, zB = TZ[1] + TR - .3, zM = (zA + zB) / 2, edge = [[X0 - 1.2, zA], [X0 - 3.6, zM], [X0 - 1.2, zB]];
+    const words = ['AUDITORIUM', 'G. M. AFETI'];  // reads back-to-front from the road
+    for (let s = 0; s < 2; s++) {
+      const [ax, az] = edge[s], [bx, bz] = edge[s + 1], ang = Math.atan2(bz - az, bx - ax), len = Math.hypot(bx - ax, bz - az);
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(len * .62, .85), new THREE.MeshStandardMaterial({ map: textTexture([{ text: words[s], size: 100, y: 64 }], { w: 1024, h: 128, color: blue }), transparent: true, roughness: .5 }));
+      t.position.set((ax + bx) / 2, H + .3 + AT / 2 - .05, (az + bz) / 2); t.rotation.y = -ang + Math.PI;
+      t.position.x += Math.sin(ang) * .28; t.position.z -= Math.cos(ang) * .28; group.add(t);
+    }
   }
-  group.add(E.build());
-  const sideName = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.2), new THREE.MeshStandardMaterial({ map: textTexture([{ text: 'G. M. AFETI AUDITORIUM', size: 100, y: 64 }], { w: 1024, h: 128, color: '#1f4aa8' }), transparent: true }));
-  sideName.position.set(-W / 2 - .05, H - 1, -17.25); sideName.rotation.y = -Math.PI / 2; group.add(sideName);
-  const frontName = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6), new THREE.MeshStandardMaterial({ map: textTexture([{ text: 'G. M. AFETI', size: 110, y: 80 }, { text: 'AUDITORIUM', size: 110, y: 200 }], { w: 1024, h: 256, color: '#1f4aa8' }), transparent: true }));
-  frontName.position.set(0, SH + 3.85, 1.92); group.add(frontName);
-  // HTU crest sign out front
+  // HTU crest sign on the lawn to the left of the entrance
   const crestTex = textTexture([{ text: 'HTU', size: 150, y: 270 }], { w: 512, h: 512, color: '#ffffff' });
   const crest = new THREE.Mesh(new THREE.CircleGeometry(.9, 40), new THREE.MeshStandardMaterial({ color: 0x1f3f8f, map: crestTex }));
-  crest.position.set(-9, 1.5, 9); group.add(crest);
-  const crestBack = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .12, 40), m.frame); crestBack.rotation.x = Math.PI / 2; crestBack.position.set(-9, 1.5, 8.93); group.add(crestBack);
+  crest.position.set(-13, 1.3, 6.5); group.add(crest);
+  const crestBack = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .12, 40), m.frame); crestBack.rotation.x = Math.PI / 2; crestBack.position.set(-13, 1.3, 6.43); group.add(crestBack);
   return group;
 }
 
 // ---------- main gate ----------
-// Gate line along x at z = 0; the sign faces outward (+z).
+// Surveyed from IMG_3584 and the walk-in video (IMG_3565/3566).
+// Gate line along x at z = 0; the sign faces outward (+z). Each support is a pair of square
+// pillars (front and back), carrying a deep sign beam; two shallow barrel-vault shells sit on top.
+// Gatehouses each side: white, flat overhanging roof, dark grid windows, a yellow panelled door.
 export function buildGate(M) {
   const B = new Builder();
-  const white = M.gateWhite;
-  for (const x of [-8.7, 0, 8.7]) { B.box(white, 1.2, 5.6, 1.5, x, 2.8, 0); B.box(M.trimDark, 1.3, .3, 1.6, x, .15, 0); }
-  // sign band and the two shallow arches above it
-  B.box(white, 19.6, 1.5, 1.1, 0, 6.3, 0);
-  for (const cx of [-4.35, 4.35]) {
-    const s = new THREE.Shape(), r = 7.4, half = 4.3, cy = 7.05 - Math.sqrt(r * r - half * half);
-    s.moveTo(-half, 7.05 - cy); s.absarc(0, 0, r, Math.PI - Math.asin(half / r) - Math.PI / 2 + Math.PI / 2 - (Math.PI / 2 - Math.acos(half / r)), Math.acos(half / r), true);
-    // simpler: build the arch as a thin extruded band following the circle
-    const pts = []; for (let i = 0; i <= 24; i++) { const a = Math.acos(half / r) + (Math.PI - 2 * Math.acos(half / r)) * (i / 24); pts.push([Math.cos(a) * r, Math.sin(a) * r + cy]); }
-    const band = new THREE.Shape(); band.moveTo(pts[0][0], pts[0][1]);
-    for (const [x, y] of pts) band.lineTo(x, y);
-    for (let i = pts.length - 1; i >= 0; i--) { const [x, y] = pts[i]; band.lineTo(x * .985, (y - cy) * .9 + cy - .35); }
-    B.add(white, new THREE.ExtrudeGeometry(band, { depth: 1, bevelEnabled: false }), new THREE.Matrix4().setPosition(cx, 0, -.5));
-    for (const sx of [-1, 1]) B.box(white, .25, (pts[0][1] - 7.05) + .1, 1, cx + sx * (half - .12), 7.05 + (pts[0][1] - 7.05) / 2, 0);
+  const white = M.gateWhite, BD = 2.6, BY = 5.6, BH = 1.5;
+  // paired pillars with plinths
+  for (const x of [-8.7, 0, 8.7]) for (const z of [-BD / 2 + .45, BD / 2 - .45]) {
+    B.box(white, .9, BY, .9, x, BY / 2, z);
+    B.box(M.trimDark, 1.05, .35, 1.05, x, .17, z);
+    B.box(white, 1.05, .12, 1.05, x, BY - .3, z);
   }
-  // gatehouses with grilled windows and a yellow door
+  // deep sign beam with thin trim lines
+  B.box(white, 19.4, BH, BD, 0, BY + BH / 2, 0);
+  for (const y of [BY + .08, BY + BH - .08]) for (const z of [BD / 2 + .02, -BD / 2 - .02]) B.box(M.gateTrim, 19.4, .06, .02, 0, y, z);
+  B.box(M.shade, 19, .04, BD - .3, 0, BY - .01, 0);
+  // two shallow barrel-vault shells on top of the beam
+  for (const cx of [-4.35, 4.35]) {
+    const half = 4.45, r = 6.2, cy = -Math.sqrt(r * r - half * half), a0 = Math.acos(half / r), N = 28;
+    const sh = new THREE.Shape();
+    for (let i = 0; i <= N; i++) { const t = a0 + (Math.PI - 2 * a0) * i / N; const p = [Math.cos(t) * r, Math.sin(t) * r + cy]; i ? sh.lineTo(...p) : sh.moveTo(...p); }
+    for (let i = N; i >= 0; i--) { const t = a0 + (Math.PI - 2 * a0) * i / N; sh.lineTo(Math.cos(t) * (r - .28), Math.sin(t) * (r - .28) + cy); }
+    B.add(white, new THREE.ExtrudeGeometry(sh, { depth: BD + .4, bevelEnabled: false }), new THREE.Matrix4().setPosition(cx, BY + BH, -BD / 2 - .2));
+    // end ribs, slightly proud
+    for (const z of [BD / 2 + .2, -BD / 2 - .2]) {
+      const rb = new THREE.Shape();
+      for (let i = 0; i <= N; i++) { const t = a0 + (Math.PI - 2 * a0) * i / N; const p = [Math.cos(t) * (r + .06), Math.sin(t) * (r + .06) + cy]; i ? rb.lineTo(...p) : rb.moveTo(...p); }
+      for (let i = N; i >= 0; i--) { const t = a0 + (Math.PI - 2 * a0) * i / N; rb.lineTo(Math.cos(t) * (r - .5), Math.sin(t) * (r - .5) + cy); }
+      B.add(white, new THREE.ExtrudeGeometry(rb, { depth: .16, bevelEnabled: false }), new THREE.Matrix4().setPosition(cx, BY + BH, z - .08));
+    }
+  }
+  // gatehouses
   for (const sx of [-1, 1]) {
-    B.push(sx * 12.6, 0, -2.8);
-    B.box(white, 5, 3.3, 5, 0, 1.65, 0);
-    B.box(M.trim, 5.8, .32, 5.8, 0, 3.4, 0);
-    B.push(0, 0, 2.52); grille(B, M, -1.2, 1.2, 0, 2.4, 1.4); B.pop();
-    B.box(M.doorYellow, 1, 2.1, .08, sx * -2.52, 1.05, -.8, Math.PI / 2);
+    B.push(sx * 12.7, 0, -2.6);
+    const w = 5, d = 5, h = 3.2;
+    const holes = [{ x: 1.2, y: 1.0, w: 2.6, h: 1.5 }];
+    // front (faces outward) and the face towards the road, each with a dark grid window
+    B.push(-w / 2, 0, d / 2); B.wall(white, w, h, .25, holes); B.pop();
+    B.push(-sx * w / 2, 0, -sx * d / 2, -sx * Math.PI / 2); B.wall(white, d, h, .25, [{ x: 1.2, y: 1.0, w: 2.6, h: 1.5 }, { x: sx > 0 ? .15 : 3.95, y: 0, w: .9, h: 2.15 }]); B.pop();
+    B.box(white, w - .5, h, d - .5, 0, h / 2, 0);
+    for (const [px, pz, ry] of [[-w / 2 + 1.2, d / 2 - .1, 0], [-sx * (w / 2 - .1), -sx * (d / 2 - 1.2), -sx * Math.PI / 2]]) {
+      B.push(px, 0, pz, ry);
+      B.box(M.dark, 2.6, 1.5, .02, 1.3, 1.75, -.12);
+      for (let i = 0; i <= 3; i++) B.box(M.winFrame, .06, 1.5, .08, i * 2.6 / 3, 1.75, -.05);
+      for (let i = 0; i <= 3; i++) B.box(M.winFrame, 2.6, .06, .08, 1.3, 1.0 + i * .5, -.05);
+      for (let x = .1; x < 2.6; x += .13) B.box(M.grille, .03, 1.5, .03, x, 1.75, .02);
+      B.box(white, 2.9, .08, .2, 1.3, .96, .08);
+      B.pop();
+    }
+    B.box(M.doorYellow, .9, 2.15, .06, -sx * (w / 2 - .14), 1.075, -1.95, Math.PI / 2);
+    for (const y of [.6, 1.5]) B.box(M.doorYellowDark, .6, .6, .07, -sx * (w / 2 - .12), y, -1.95, Math.PI / 2);
+    // flat overhanging roof slab with fascia, and a stepped base
+    B.box(M.trim, w + .9, .3, d + .9, 0, h + .15, 0);
+    B.box(M.gateTrim, w + .92, .06, d + .92, 0, h + .02, 0);
+    B.box(M.trimDark, w + .2, .3, d + .2, 0, .15, 0);
+    B.box(white, w + .7, .18, 1.1, 0, .09, d / 2 + .55);
     B.pop();
   }
-  // blue barrier gates
-  for (const sx of [-1, 1]) B.box(M.blue, 7, .12, .12, sx * 4.35, 1.1, -1.5);
-  // flagpoles
-  for (const x of [-17, -18.6, 17]) B.cyl(M.metal, .06, .08, 10, x, 5, -4, 8);
+  // blue swing gates, folded back against the pillars
+  for (const [x, dir] of [[-8.25, 1], [-.45, -1], [.45, 1], [8.25, -1]]) {
+    B.push(x, 0, -BD / 2 - .1, dir > 0 ? 0 : Math.PI);
+    B.box(M.blue, .08, 1.3, 3.6, 0, .85, -1.8);
+    for (const y of [.25, 1.45]) B.box(M.blue, .07, .07, 3.6, 0, y, -1.8);
+    for (let z = -.2; z > -3.6; z -= .3) B.box(M.blue, .03, 1.2, .03, 0, .85, z);
+    B.pop();
+  }
   const group = B.build();
-  const tex = textTexture([{ text: 'HO TECHNICAL UNIVERSITY', size: 92, y: 64 }], { w: 1600, h: 128, color: '#22357a' });
-  for (const [z, ry] of [[.56, 0], [-.56, Math.PI]]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(18.4, 1.3), new THREE.MeshStandardMaterial({ map: tex, transparent: true }));
-    p.position.set(0, 6.3, z); p.rotation.y = ry; group.add(p);
+  const tex = textTexture([{ text: 'HO TECHNICAL UNIVERSITY', size: 96, y: 66, weight: 800 }], { w: 1600, h: 128, color: '#26408f' });
+  for (const [z, ry] of [[BD / 2 + .03, 0], [-BD / 2 - .03, Math.PI]]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(17.4, 1.3), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: .5 }));
+    p.position.set(0, BY + BH / 2, z); p.rotation.y = ry; group.add(p);
   }
   return group;
 }
 
+// Flagpoles on the verge just inside the gate (IMG_3584).
+export function buildFlagpoles(B, M, x, zs) {
+  for (const z of zs) {
+    B.cyl(M.metal, .05, .08, 10.5, x, 5.25, z, 10);
+    B.cyl(M.metal, .1, .1, .12, x, 10.55, z, 10);
+    B.box(M.fenceWall, .8, .3, .8, x, .15, z);
+  }
+}
+
 // ---------- boundary wall with brown railings ----------
 // Cream wall, square posts with caps, brown vertical bars between top and bottom rails.
-export function buildFence(B, M, x0, z0, x1, z1, { h = 1.15, rail = 1.05, gap = 3.2 } = {}) {
+export function buildFence(B, M, x0, z0, x1, z1, { h = 1.2, rail = .95, gap = 2.8 } = {}) {
   const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
   B.push(x0, 0, z0, -ang);
   B.box(M.fenceWall, len, h, .28, len / 2, h / 2, 0);
@@ -180,8 +370,10 @@ export function buildFence(B, M, x0, z0, x1, z1, { h = 1.15, rail = 1.05, gap = 
   }
   for (let i = 0; i < n; i++) {
     const a = (i / n) * len + .3, b = ((i + 1) / n) * len - .3;
-    for (const y of [h + .18, h + rail - .12]) B.box(M.rail, b - a, .07, .07, (a + b) / 2, y, 0);
-    for (let x = a + .1; x < b; x += .2) B.box(M.rail, .07, rail, .05, x, h + rail / 2, 0);
+    for (const y of [h + .16, h + rail - .2]) B.box(M.rail, b - a, .06, .06, (a + b) / 2, y, 0);
+    for (let x = a + .08; x < b; x += .15) B.box(M.rail, .05, rail - .02, .035, x, h + rail / 2, 0);
+    // weathered joint line along the wall
+    B.box(M.trimDark, b - a + .6, .03, .29, (a + b) / 2, .32, 0);
   }
   B.pop();
 }

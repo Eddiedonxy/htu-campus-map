@@ -79,16 +79,17 @@ export function grille(B, mats, x, y, z, w, h, arch = false, step = .13) {
   for (let bx = x + step / 2; bx < x + w; bx += step) {
     let top = y + h;
     if (arch) { const dx = bx - (x + r); top = y + h + Math.sqrt(Math.max(0, r * r - dx * dx)); }
-    B.box(mats.frame, .035, top - y, .035, bx, y + (top - y) / 2, z);
+    B.box(mats.grille || mats.frame, .035, top - y, .035, bx, y + (top - y) / 2, z);
   }
-  for (const yy of [y + .05, y + h * .5, y + h - .05]) B.box(mats.frame, w, .05, .05, x + w / 2, yy, z);
+  for (const yy of [y + .05, y + h * .5, y + h - .05]) B.box(mats.grille || mats.frame, w, .05, .05, x + w / 2, yy, z);
 }
 
 // Horizontal louvres (bathroom-style windows).
 export function louvre(B, mats, x, y, z, w, h) {
   B.box(mats.dark, w, h, .02, x + w / 2, y + h / 2, z - .2);
-  for (let yy = y + .06; yy < y + h; yy += .14) B.box(mats.frame, w, .06, .1, x + w / 2, yy, z, 0);
-  B.box(mats.frame, .06, h, .1, x + .03, y + h / 2, z); B.box(mats.frame, .06, h, .1, x + w - .03, y + h / 2, z);
+  const g = mats.grille || mats.frame;
+  for (let yy = y + .06; yy < y + h; yy += .14) B.box(g, w, .06, .1, x + w / 2, yy, z, 0);
+  B.box(g, .06, h, .1, x + .03, y + h / 2, z); B.box(g, .06, h, .1, x + w - .03, y + h / 2, z);
 }
 
 export function textTexture(lines, { w = 1024, h = 512, color = '#14295c' } = {}) {
@@ -96,4 +97,44 @@ export function textTexture(lines, { w = 1024, h = 512, color = '#14295c' } = {}
   const g = c.getContext('2d'); g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const l of lines) { g.font = `${l.weight || 800} ${l.size}px "Plus Jakarta Sans", Arial, sans-serif`; g.fillText(l.text, w / 2, l.y); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+// Weathering in world space: rain streaks below each floor line, darker ground splash,
+// and faint blotches. Works on any wall material regardless of UVs.
+export function weather(mat, { storey = 3.4, streak = .16, ground = .2, blotch = .06, top = 0, topStain = 0 } = {}) {
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWNrm;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWNrm = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWPos; varying vec3 vWNrm;
+float wh(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+float wn(float x) { float i = floor(x), f = fract(x); return mix(wh(i), wh(i + 1.0), f * f * (3.0 - 2.0 * f)); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  float vert = 1.0 - abs(vWNrm.y);
+  float u = abs(vWNrm.x) > abs(vWNrm.z) ? vWPos.z : vWPos.x;
+  float cols = wn(u * 2.3) * wn(u * 0.37 + 7.0);
+  float band = fract(vWPos.y / ${storey.toFixed(2)});
+  float rs = smoothstep(0.35, 0.95, cols) * pow(1.0 - band, 1.6);
+  float grd = 1.0 - smoothstep(0.0, 1.3, vWPos.y);
+  float bl = wn(u * 0.21 + vWPos.y * 0.33) - 0.5;
+  float below = ${top.toFixed(2)} - vWPos.y;
+  float ts = ${topStain.toFixed(3)} * smoothstep(0.25, 0.85, wn(u * 3.1 + 3.0) * wn(u * 0.8)) * step(0.0, below) * (1.0 - smoothstep(0.0, 3.2 + 2.0 * wn(u * 1.3), below));
+  float g = vert * (rs * ${streak.toFixed(3)} + grd * ${ground.toFixed(3)} + bl * ${blotch.toFixed(3)} + ts);
+  diffuseColor.rgb *= 1.0 - clamp(g, -0.04, 0.4);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.93, 0.9, 0.84), clamp(rs * 0.8, 0.0, 1.0) * vert);
+}`);
+  };
+  mat.customProgramCacheKey = () => 'weather' + storey + streak + ground + top + topStain;
+  return mat;
+}
+
+// Parapet panel with long horizontal slots (V Block balconies).
+export function slottedParapet(B, mat, cap, x, y, z, w, h = 1.0, { slots = 2, rows = 1 } = {}) {
+  const holes = [], sw = Math.min(1.25, (w - .5) / slots - .3), gap = (w - slots * sw) / (slots + 1);
+  for (let r = 0; r < rows; r++) for (let i = 0; i < slots; i++) holes.push({ x: gap + i * (sw + gap), y: h * (rows === 1 ? .32 : .25 + r * .3), w: sw, h: .09 });
+  B.push(x, y, z); B.wall(mat, w, h, .14, holes); B.pop();
+  B.box(cap, w + .04, .08, .26, x + w / 2, y + h + .04, z - .07);
 }
