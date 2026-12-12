@@ -1,60 +1,18 @@
-# Campus walk: what to collect
+# Campus walk: one building at a time
 
-This is the guide for collecting building and room data at Ho Technical University. You don't need to code. You fill in two sheets, and I turn them into the map.
+We use only two sources: the official HTU campus map, and photos and videos you take on campus. We do one building at a time. Send one, check it on the live map, then move to the next.
 
-## What to bring
+## For each building, send
 
-- Your phone with **location (GPS) on**, and a camera.
-- The live map open: tap a building on it to see its outline and ID.
-- A Google Sheet (or a notebook) with the two tables below.
+1. **Its number and name from the official campus map** (e.g. "4, Asogli Complex (V Block)").
+2. **One photo of the front**, taken while standing at the main entrance, with your phone's location turned on. Send the **original photo file**, not a screenshot or a WhatsApp copy. The original keeps the GPS position, so I can put the building and its entrance in the right spot.
+3. **A slow walk-through video of each floor.** Start at the stairs, walk the corridor, and pause 1–2 seconds on each door so the room number is readable. Say which floor you're on at the start, or film the floor sign. (I can't hear audio, so the door signs need to be visible.)
+4. **Anything a fresher should know**, e.g. "V21 is the last door on the left" or "enter from the back".
 
-## For every building (sheet 1: `buildings`)
-
-| Column | What to write | Example |
-|---|---|---|
-| `id` | The short code students use. Usually the letter on the signboard. Must be unique. | `V` |
-| `name` | Full name as on the signboard | `V Block` |
-| `aliases` | Other names students call it, separated by `;` | `V building; Engineering block` |
-| `category` | One of: lecture, department, library, hall, admin, hostel, student, food, sports, health, worship, other | `lecture` |
-| `floors` | Number of floors including ground floor | `3` |
-| `map_id` | The building ID the live map shows when you tap it, e.g. `osm 123456789`. Leave blank if the building isn't outlined on the map. | `osm 123456789` |
-| `lat`, `lng` | Only if the building has no outline on the map: stand at the main entrance and copy your GPS position (in Google Maps, long-press the blue dot). | `6.589312`, `0.467201` |
-| `entrance_lat`, `entrance_lng` | GPS at the main entrance (makes walking directions end at the door). | `6.589280`, `0.467150` |
-| `photo` | File name of a front photo of the building. | `V-front.jpg` |
-| `description` | One line: which department or faculty uses it. | `Faculty of Engineering lecture rooms` |
-
-### Building photos
-
-- One clear photo of the **front**, in landscape, in daylight, showing the name sign if there is one.
-- Name the file with the building id: `V-front.jpg`.
-- Optional: a photo of any floor directory board or fire-escape plan inside. Those let me draw a real floor plan instead of the schematic one.
-
-## For every room (sheet 2: `rooms`)
-
-One row per room. Walk each floor and copy the number on each door.
-
-| Column | What to write | Example |
-|---|---|---|
-| `building_id` | The building's `id` from sheet 1 | `V` |
-| `room` | Exactly what's on the door | `V21` |
-| `floor` | 0 = ground floor, 1 = first floor, 2 = second floor... | `2` |
-| `name` | What the room is | `Lecture room`, `Computer lab`, `HOD office` |
-| `type` | classroom, lab, office, toilet, store, hall, other | `classroom` |
-| `capacity` | Seats, if you know it (optional) | `120` |
-| `note` | Anything that helps find it: "end of corridor, left of stairs" | `Next to the stairs` |
-
-**Order matters a little:** list rooms on each floor in the order you walk past them, starting from the main staircase. The map uses this order to draw the corridor.
+That's it. From the video, I work out the room numbers, which side of the corridor each room is on, and their order. Then I update the 3D model.
 
 ## Tips
 
-- Do one building completely before moving on. Photo of the front, then floor by floor.
-- If a room has no number, give it a name in `room` (e.g. `Staff common room`).
-- Unsure about something? Write `?` in the note and keep going.
-- Send the sheets and photos in batches (e.g. 5 buildings at a time) so we can check the map as we go.
-
-## Ready-to-copy templates
-
-- [`templates/buildings-template.csv`](templates/buildings-template.csv)
-- [`templates/rooms-template.csv`](templates/rooms-template.csv)
-
-Open them in Google Sheets (File → Import), fill them in, and share the sheet or download as CSV.
+- Daylight, and hold the phone steady.
+- If a door has no number, film the name sign (e.g. "HOD Office").
+- Name the files with the building number, e.g. `04-front.jpg`, `04-floor2.mp4`.
