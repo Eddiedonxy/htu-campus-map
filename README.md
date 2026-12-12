@@ -8,6 +8,8 @@ An interactive campus map for **Ho Technical University** (Ho, Ghana). Students,
 - Every building outlined in 3D (outlines from OpenStreetMap), named and clickable.
 - Search by room (`V21`, `v 21`, `V block V21`) or building (`library`, `Nunya`).
 - Building panel: floors, rooms per floor, schematic or real floor plan, highlighted target room.
+- 3D building explorer (Three.js): floors open up into an exploded stack, rooms are labelled 3D tiles with furniture, hover/tap tooltips, and the camera flies to a view from the room's doorway.
+- Buildings colour-coded by type, with hover labels on the campus map.
 - Walking directions from the student's GPS location (free OSM foot routing), with Google Maps as a fallback.
 - Shareable links: `?room=V21` or `?b=V`. The school portal can link straight to a room this way.
 - Works on phones, no install, no accounts, no paid services.
@@ -47,7 +49,7 @@ python3 -m http.server 8000
 
 ## Tech
 
-Plain HTML, CSS and JavaScript (ES modules), [MapLibre GL JS](https://maplibre.org/) 6 (vendored in `vendor/`, BSD-3 licence). No build step. Hosted free on Vercel.
+Plain HTML, CSS and JavaScript (ES modules), [MapLibre GL JS](https://maplibre.org/) 6 and [Three.js](https://threejs.org/) (both copied into `vendor/` by `npm run build`). No build step. Hosted free on Vercel.
 
 ## Credits
 

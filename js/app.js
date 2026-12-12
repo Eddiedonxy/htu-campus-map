@@ -42,7 +42,7 @@ function buildingsGeoJSON() {
     type: 'FeatureCollection',
     features: model.buildings.filter(b => b.rings).map((b, i) => ({
       type: 'Feature', id: i,
-      properties: { key: b.id, named: b.name ? 1 : 0, sample: b.sample ? 1 : 0, h: Math.max(1, b.floors || 1) * 3.6 },
+      properties: { key: b.id, named: b.name ? 1 : 0, sample: b.sample ? 1 : 0, cat: b.curated ? b.category : 'none', h: Math.max(1, b.floors || 1) * 3.6 },
       geometry: { type: 'Polygon', coordinates: b.rings },
     })),
   };
@@ -61,8 +61,11 @@ function addLayers() {
     'fill-extrusion-color': ['case',
       ['boolean', ['feature-state', 'sel'], false], '#f3b61f',
       ['boolean', ['feature-state', 'hover'], false], '#f7d27a',
-      ['==', ['get', 'sample'], 1], '#b0465a',
-      ['==', ['get', 'named'], 1], '#efe6ea', '#c9c3c6'],
+      ['==', ['get', 'sample'], 1], '#c0566a',
+      ['match', ['get', 'cat'],
+        'lecture', '#e9d6a7', 'department', '#b9d0e6', 'library', '#c9b6e4', 'hall', '#f0c2a8', 'admin', '#e8b4bd',
+        'hostel', '#bfe0c7', 'food', '#f4d7a1', 'sports', '#cfe3a6', 'health', '#f2b8b8', 'student', '#d7c8ef',
+        ['case', ['==', ['get', 'named'], 1], '#efe6ea', '#c9c3c6']]],
     'fill-extrusion-height': ['get', 'h'],
     'fill-extrusion-opacity': 0.82,
   } });
@@ -79,6 +82,11 @@ function addLayers() {
     if (hover != null) map.setFeatureState({ source: 'bld', id: hover }, { hover: false });
     hover = id; map.setFeatureState({ source: 'bld', id }, { hover: true }); map.getCanvas().style.cursor = 'pointer';
   });
+  map.on('mousemove', 'bld-3d', e => {
+    const b = byKey(e.features[0]?.properties.key); if (!b) return;
+    tip(`<b>${esc(b.name || 'Unnamed building')}</b> · ${esc(CATEGORY[b.category] || 'Building')}${b.rooms.length ? ` · ${b.rooms.length} rooms` : ''}`, e.originalEvent.clientX, e.originalEvent.clientY);
+  });
+  map.on('mouseleave', 'bld-3d', () => tip(null));
   map.on('mouseleave', 'bld-3d', () => { if (hover != null) map.setFeatureState({ source: 'bld', id: hover }, { hover: false }); hover = null; map.getCanvas().style.cursor = ''; });
   map.on('click', e => {
     if (DEV) toast(`Tapped point: [${e.lngLat.lng.toFixed(6)}, ${e.lngLat.lat.toFixed(6)}]`, 6000);
@@ -116,11 +124,11 @@ function padding() {
   return { top: 90, bottom: 40, left: 440, right: 70 };
 }
 
-function flyToBuilding(b) {
+function flyToBuilding(b, then) {
   if (!b.center) return;
   stopOrbit();
   map.flyTo({ center: b.center, zoom: 18.3, pitch: state.tilt ? 62 : 0, bearing: map.getBearing() - 25, padding: padding(), duration: reduceMotion ? 0 : 2200, essential: true });
-  map.once('moveend', () => startOrbit());
+  map.once('moveend', () => then ? then() : startOrbit());
 }
 
 // Slow "drone" orbit around the selected building, stopped by any touch.
@@ -161,7 +169,7 @@ function footer() {
 }
 
 function directory() {
-  stopOrbit(); state.building = state.room = null; select(null); setURL();
+  stopOrbit(); closeExplorer(); state.building = state.room = null; select(null); setURL();
   const named = model.buildings.filter(b => b.name).sort((a, b) => a.name.localeCompare(b.name));
   const unnamed = model.buildings.filter(b => !b.name && b.rings).length;
   const groups = {};
@@ -178,31 +186,99 @@ function directory() {
   body.querySelectorAll('[data-b]').forEach(x => x.onclick = () => openBuilding(byKey(x.dataset.b), { fly: true }));
 }
 
-function openBuilding(b, { fly = false, room = null } = {}) {
+function openBuilding(b, { fly = false, room = null, explore = true } = {}) {
   if (!b) return;
   clearRoute();
+  const same = xp && xp.building === b;
+  if (xp && !same) closeExplorer();
   state.building = b; state.room = room;
   state.floor = room ? room.floor : (b.rooms[0]?.floor ?? 0);
   select(b); setURL();
-  if (fly) flyToBuilding(b);
   renderBuilding();
+  if (same) { room ? xp.ctl.select(room) : xp.ctl.overview(); return; }
+  const go3d = explore && b.rooms.length;
+  if (fly) flyToBuilding(b, go3d ? () => { if (state.building === b) openExplorer(b, state.room); } : null);
+  else if (go3d) openExplorer(b, room);
+}
+
+// ---------------- 3D explorer ----------------
+let xp = null;
+async function openExplorer(b, room) {
+  if (xp?.building === b) return;
+  stopOrbit();
+  const el = $('#explorer'); el.hidden = false; document.body.classList.add('x-open');
+  const { createExplorer } = await import('./explorer.js');
+  if (state.building !== b) { el.hidden = true; document.body.classList.remove('x-open'); return; }
+  const ctl = createExplorer({
+    host: $('#xCanvas'), building: b, floorName,
+    onPick: r => { state.room = r; state.floor = r.floor; setURL(); renderBuilding(); markFloor(r.floor); hideHint(); },
+    onHover: (r, x, y) => tip(r ? `<b>${esc(r.code)}</b> · ${esc(floorName(r.floor))} · ${esc(r.name || r.type)}` : null, x, y),
+  });
+  xp = { building: b, ctl }; renderBuilding();
+  const fl = $('#xFloors');
+  fl.innerHTML = `<button data-f="all" aria-selected="true">All floors</button>` + ctl.floors.map(f => `<button data-f="${f}" aria-selected="false">${esc(floorName(f).replace(' floor', ''))}</button>`).join('');
+  fl.querySelectorAll('button').forEach(btn => btn.onclick = () => {
+    const f = btn.dataset.f; markFloor(f === 'all' ? 'all' : Number(f));
+    if (f === 'all') ctl.overview(); else { ctl.showFloor(Number(f)); state.floor = Number(f); renderBuilding(); }
+  });
+  $('#xMini').innerHTML = miniMap(b);
+  requestAnimationFrame(() => el.classList.add('on'));
+  ctl.intro(room);
+  if (room) markFloor(room.floor);
+  setTimeout(hideHint, 6000);
+}
+function markFloor(f) { $('#xFloors').querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', String(x.dataset.f === String(f)))); }
+function hideHint() { $('#xHint').style.opacity = 0; }
+function closeExplorer() {
+  if (!xp) return;
+  const el = $('#explorer'); el.classList.remove('on'); document.body.classList.remove('x-open');
+  const old = xp; xp = null; tip(null);
+  setTimeout(() => { old.ctl.dispose(); if (!xp) el.hidden = true; $('#xHint').style.opacity = 1; }, reduceMotion ? 0 : 450);
+}
+$('#xBack').onclick = () => { closeExplorer(); if (state.building) { flyToBuilding(state.building); setTimeout(renderBuilding, 0); } };
+
+// Small campus overview with the current building highlighted.
+function miniMap(b) {
+  const all = model.buildings.filter(x => x.rings);
+  const pts = (model.boundary || all.flatMap(x => x.rings[0]));
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const k = Math.cos(6.59 * Math.PI / 180), w = (x1 - x0) * k || 1, h = (y1 - y0) || 1, S = 100 / Math.max(w, h);
+  const P = ([x, y]) => `${((x - x0) * k * S).toFixed(1)},${((y1 - y) * S).toFixed(1)}`;
+  const poly = (r, c) => `<polygon points="${r.map(P).join(' ')}" ${c}/>`;
+  return `<span class="lbl">Campus</span><svg viewBox="-4 -4 ${w * S + 8} ${h * S + 8}" preserveAspectRatio="xMidYMid meet">
+    ${model.boundary ? poly(model.boundary, 'fill="#dfe8d6" stroke="#b9c7ad" stroke-width="1"') : ''}
+    ${all.map(x => poly(x.rings[0], x === b ? 'fill="#f3b61f" stroke="#6d1a2a" stroke-width="1.5"' : 'fill="#c9c3c6"')).join('')}
+  </svg>`;
+}
+
+let tipEl;
+function tip(html, x, y) {
+  tipEl ||= $('#tip');
+  if (!html) { tipEl.hidden = true; return; }
+  tipEl.innerHTML = html; tipEl.hidden = false; tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
 }
 
 function renderBuilding() {
   const b = state.building, r = state.room;
   const floors = [...new Set(b.rooms.map(x => x.floor))].sort((a, c) => a - c);
   const title = b.name || 'Unnamed building';
+  const target = r ? `<div class="target"><span class="code">${esc(r.code)}</span><span class="where"><b>${esc(floorName(r.floor))}</b>${esc(r.name || 'Room')}${r.capacity ? ` · ${esc(r.capacity)} seats` : ''}</span></div>` : '';
+  const xpMode = !!xp && isPhone();
   showPanel(`
+    ${xpMode ? target + (r && b.center ? `<button class="btn gold big" id="dir2">${ICON.walk} Take me there</button>` : '') : ''}
     ${b.photo ? `<div class="hero" style="background-image:url('${esc(b.photo)}')"></div>` : ''}
     <button class="btn ghost" id="back">${ICON.back} Back</button>
     <p class="eyebrow" style="margin-top:12px">${esc(CATEGORY[b.category] || 'Building')}${b.curated && !b.id.startsWith('osm') ? ` · Code ${esc(b.id)}` : ''}</p>
     <h1 class="title">${esc(title)}</h1>
-    ${r ? `<div class="target"><span class="code">${esc(r.code)}</span><span class="where"><b>${esc(floorName(r.floor))}</b>${esc(r.name || 'Room')}${r.capacity ? ` · ${esc(r.capacity)} seats` : ''}</span></div>` : ''}
+    ${xpMode ? '' : target}
     ${b.sample ? `<p class="note sample">${esc(b.note)}</p>` : (!b.verified && b.note ? `<p class="note">${esc(b.note)}</p>` : '')}
     ${!b.name ? `<p class="note">This building has no name on the map yet. Building ID for the data sheet: <b>osm ${esc(b.osm_id)}</b></p>` : ''}
     ${b.description ? `<p>${esc(b.description)}</p>` : ''}
+    ${b.rooms.length && !xp ? `<button class="explore-cta" id="explore"><svg viewBox="0 0 36 36"><path d="M18 4 32 11 18 18 4 11z"/><path d="M4 18l14 7 14-7"/><path d="M4 25l14 7 14-7"/></svg><span>Explore inside in 3D<small>Floors open up so you can see every room</small></span></button>` : ''}
+    ${r && b.center && !xpMode ? `<button class="btn gold big" id="dir">${ICON.walk} Take me there</button>` : ''}
     <div class="row">
-      ${b.center ? `<button class="btn primary" id="dir">${ICON.walk} Directions</button>` : ''}
+      ${!r && b.center ? `<button class="btn primary" id="dir">${ICON.walk} Directions</button>` : ''}
       <button class="btn" id="share">${ICON.share} Share</button>
     </div>
     ${b.center ? '' : `<p class="muted">We know this building exists but haven’t placed it on the map yet.</p>`}
@@ -218,11 +294,12 @@ function renderBuilding() {
       <div class="fact"><b>${b.center ? walkingFromCentre(b) : '–'}</b><span>from campus centre</span></div>
     </div>
     ${DEV && b.osm_id ? `<p class="muted">OSM id: ${esc(b.osm_id)}</p>` : ''}
-    ${footer()}`, { peek: !r && isPhone() });
-  $('#back').onclick = () => { stopOrbit(); home(); map.easeTo({ center: model.config.center, zoom: model.config.zoom, pitch: state.tilt ? 45 : 0, padding: padding(), duration: reduceMotion ? 0 : 1200 }); };
+    ${footer()}`, { peek: isPhone() && (!r || !!xp) });
+  $('#back').onclick = () => { stopOrbit(); closeExplorer(); home(); map.easeTo({ center: model.config.center, zoom: model.config.zoom, pitch: state.tilt ? 45 : 0, padding: padding(), duration: reduceMotion ? 0 : 1200 }); };
   $('#share').onclick = share;
-  const d = $('#dir'); if (d) d.onclick = () => directions(b);
-  body.querySelectorAll('.floor-tab').forEach(t => t.onclick = () => { state.floor = Number(t.dataset.f); renderFloor(); });
+  for (const id of ['#dir', '#dir2']) { const d = $(id); if (d) d.onclick = () => { closeExplorer(); panel.classList.remove('peek'); directions(b); }; }
+  const x = $('#explore'); if (x) x.onclick = () => openExplorer(b, state.room);
+  body.querySelectorAll('.floor-tab').forEach(t => t.onclick = () => { state.floor = Number(t.dataset.f); renderFloor(); if (xp) { xp.ctl.showFloor(state.floor); markFloor(state.floor); } });
   if (b.rooms.length) renderFloor();
 }
 
@@ -239,7 +316,7 @@ function renderFloor() {
   const img = b.plans && b.plans[String(f)];
   plan.innerHTML = img ? `<img class="plan-img" src="${esc(img)}" alt="${esc(floorName(f))} plan of ${esc(b.name)}">` : planSVG(rooms);
   $('#roomList').innerHTML = rooms.map(r => `<li><button data-r="${esc(r.code)}" class="${state.room === r ? 'hit' : ''}">${esc(r.code)}<small>${esc(r.name || r.type)}</small></button></li>`).join('');
-  const pick = code => { state.room = b.rooms.find(x => x.code === code); setURL(); renderBuilding(); };
+  const pick = code => { state.room = b.rooms.find(x => x.code === code); setURL(); renderBuilding(); if (xp) { xp.ctl.select(state.room); markFloor(state.room.floor); } else openExplorer(b, state.room); };
   plan.querySelectorAll('[data-r]').forEach(x => x.onclick = () => pick(x.dataset.r));
   $('#roomList').querySelectorAll('[data-r]').forEach(x => x.onclick = () => pick(x.dataset.r));
 }
@@ -305,6 +382,7 @@ function directions(b) {
       ${steps.length ? `<ol class="steps">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
       <div class="row"><a class="btn" href="${gmaps}" target="_blank" rel="noopener">${ICON.ext} Google Maps</a><button class="btn ghost" id="endRoute">End route</button></div>`;
     $('#endRoute').onclick = () => { clearRoute(); box.innerHTML = ''; flyToBuilding(b); };
+    $('#panelBody').scrollTop = 0;
   }, err => {
     box.innerHTML = `<p class="note">We couldn’t get your location${err.code === 1 ? ' because permission was denied. Allow location for this site and try again' : ''}. <a href="${gmaps}" target="_blank" rel="noopener">Open walking directions in Google Maps</a>.</p>`;
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
