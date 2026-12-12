@@ -148,7 +148,7 @@ export function buildModel({ config, curated, rooms }, osm) {
     else {
       // try to find it on OpenStreetMap by name
       const key = norm(c.name.replace(/\(.*\)/, ''));
-      const o = osm.buildings.find(x => x.name && !used.has(x.osm_id) && (norm(x.name).includes(key) || key.includes(norm(x.name))));
+      const o = osm.buildings.find(x => x.name && norm(x.name).length >= 4 && key.length >= 4 && !used.has(x.osm_id) && (norm(x.name).includes(key) || key.includes(norm(x.name))));
       if (o) { b.rings = [o.ring]; b.osm_id = o.osm_id; used.add(o.osm_id); b.matchedFromOSM = true; }
     }
     buildings.push(b);

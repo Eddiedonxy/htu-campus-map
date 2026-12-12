@@ -3,100 +3,602 @@
     "name": "Ho Technical University",
     "short": "HTU",
     "city": "Ho, Volta Region, Ghana",
-    "center": [0.4679, 6.5898],
+    "center": [
+      0.4679,
+      6.5898
+    ],
     "zoom": 16.4,
     "osm_campus_way": 267256450
   },
   "buildings": [
     {
-      "id": "LIB",
-      "name": "Nunya Library",
-      "aliases": ["library", "nunya"],
-      "category": "library",
+      "id": "GATE",
+      "name": "Main Gate",
+      "aliases": [
+        "entrance",
+        "gate",
+        "main gate"
+      ],
+      "category": "other",
       "floors": null,
       "osm_id": null,
       "location": null,
       "verified": false,
-      "note": "Name from public sources. Location still to be mapped."
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "FOK",
+      "name": "F. O. Kwami Block (Main Administration)",
+      "aliases": [
+        "admin block",
+        "administration",
+        "fo kwami",
+        "kwami"
+      ],
+      "category": "admin",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
     },
     {
       "id": "AUD",
       "name": "G. M. Afeti Auditorium",
-      "aliases": ["auditorium", "afeti", "gm afeti"],
+      "aliases": [
+        "afeti",
+        "auditorium",
+        "gm afeti"
+      ],
       "category": "hall",
       "floors": null,
       "osm_id": null,
       "location": null,
       "verified": false,
-      "note": "Name from public sources. Location still to be mapped."
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
     },
     {
-      "id": "OCT",
-      "name": "Octagon",
-      "aliases": ["octagon", "it department", "computer science"],
-      "category": "department",
-      "floors": null,
+      "id": "V",
+      "name": "Asogli Complex (V Block)",
+      "aliases": [
+        "asogli",
+        "v block",
+        "v building"
+      ],
+      "category": "lecture",
+      "floors": 3,
       "osm_id": null,
-      "location": null,
+      "location": {
+        "type": "box",
+        "center": [
+          0.4672,
+          6.5893
+        ],
+        "width_m": 46,
+        "depth_m": 16,
+        "rotation": 15
+      },
+      "entrance": null,
       "verified": false,
-      "note": "Houses the Information Technology department (public sources). Location still to be mapped."
+      "sample": true,
+      "note": "Real name from the official campus map (Asogli Complex is V Block). Its position on this map and its room list are still SAMPLES until the campus walk."
     },
     {
-      "id": "AGE",
-      "name": "Agricultural Engineering Department",
-      "aliases": ["agric engineering", "agricultural engineering"],
-      "category": "department",
-      "floors": null,
-      "osm_id": null,
-      "location": null,
-      "verified": false,
-      "note": "Name from public sources. Location still to be mapped."
-    },
-    {
-      "id": "VDZ",
-      "name": "Vodzi Hall",
-      "aliases": ["vodzi"],
-      "category": "hostel",
-      "floors": null,
-      "osm_id": null,
-      "location": null,
-      "verified": false,
-      "note": "Hall of residence (OpenStreetMap). Location still to be confirmed."
-    },
-    {
-      "id": "ACO",
-      "name": "Acolatse Hall",
-      "aliases": ["acolatse"],
-      "category": "hostel",
-      "floors": null,
-      "osm_id": null,
-      "location": null,
-      "verified": false,
-      "note": "Hall of residence (OpenStreetMap). Location still to be confirmed."
-    },
-    {
-      "id": "SRC",
-      "name": "SRC JCR",
-      "aliases": ["src", "jcr", "students representative council"],
+      "id": "NRSF",
+      "name": "Non Residential Student Facilities",
+      "aliases": [
+        "nrsf"
+      ],
       "category": "student",
       "floors": null,
       "osm_id": null,
       "location": null,
       "verified": false,
-      "note": "Event venue (OpenStreetMap). Location still to be confirmed."
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
     },
     {
-      "id": "V",
-      "name": "V Block (sample)",
-      "aliases": ["v block", "v building"],
-      "category": "lecture",
-      "floors": 3,
+      "id": "LIB",
+      "name": "Nunya Library",
+      "aliases": [
+        "library",
+        "nunya"
+      ],
+      "category": "library",
+      "floors": null,
       "osm_id": null,
-      "location": { "type": "box", "center": [0.4672, 6.5893], "width_m": 46, "depth_m": 16, "rotation": 15 },
-      "entrance": null,
+      "location": null,
       "verified": false,
-      "sample": true,
-      "note": "SAMPLE building to show how room search works. Its position and rooms are made up. Replace it with the real V Block after the campus walk."
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "AFZ",
+      "name": "Afadzato Block",
+      "aliases": [
+        "afadzato"
+      ],
+      "category": "lecture",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "OCT",
+      "name": "Computer Science Block (Octagon)",
+      "aliases": [
+        "computer science",
+        "it department",
+        "octagon"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "AUTO",
+      "name": "Auto Bay",
+      "aliases": [
+        "auto bay",
+        "automobile"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "AMT",
+      "name": "Amatrol Laboratory",
+      "aliases": [
+        "amatrol",
+        "amatrol lab"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "MECH",
+      "name": "Mechanical Bay",
+      "aliases": [
+        "mechanical bay",
+        "mechanical engineering"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "OLIB",
+      "name": "Old Library",
+      "aliases": [
+        "old library"
+      ],
+      "category": "library",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "AGM",
+      "name": "Agric Machine Shop",
+      "aliases": [
+        "agric engineering",
+        "agric machine shop",
+        "agricultural engineering"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "AFS",
+      "name": "Afese Block (Old Administration)",
+      "aliases": [
+        "afese",
+        "old administration"
+      ],
+      "category": "admin",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "CLN",
+      "name": "Clinic / Doctor's Residence",
+      "aliases": [
+        "clinic",
+        "doctor",
+        "hospital"
+      ],
+      "category": "health",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "SCH",
+      "name": "Staff Club House",
+      "aliases": [
+        "staff club"
+      ],
+      "category": "other",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "BTL",
+      "name": "Building Technology Lab",
+      "aliases": [
+        "building technology"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "CAF",
+      "name": "Cafeteria",
+      "aliases": [
+        "cafeteria",
+        "canteen",
+        "food"
+      ],
+      "category": "food",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "GS",
+      "name": "Graduate School",
+      "aliases": [
+        "graduate school",
+        "postgraduate"
+      ],
+      "category": "admin",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "NKR",
+      "name": "Nkulenu Demonstration Restaurant",
+      "aliases": [
+        "nkulenu",
+        "restaurant"
+      ],
+      "category": "food",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "HTMR",
+      "name": "HTM Resource Centre",
+      "aliases": [
+        "hospitality",
+        "htm",
+        "tourism"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "BEA",
+      "name": "Beauty Saloon",
+      "aliases": [
+        "beauty salon",
+        "saloon"
+      ],
+      "category": "other",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "FSH",
+      "name": "Fashion Block and HTM Practical Room",
+      "aliases": [
+        "fashion",
+        "htm practical"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "WLD",
+      "name": "Welding Workshop",
+      "aliases": [
+        "welding"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "CRP",
+      "name": "Carpentry Workshop",
+      "aliases": [
+        "carpentry"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "EEB",
+      "name": "Electrical Engineering Block",
+      "aliases": [
+        "eee",
+        "electrical",
+        "electrical engineering"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "VDZ",
+      "name": "Vodzi Hall (Central Male Hall)",
+      "aliases": [
+        "male hall",
+        "vodzi"
+      ],
+      "category": "hostel",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "VPFM",
+      "name": "Volta Premier FM",
+      "aliases": [
+        "radio",
+        "volta premier"
+      ],
+      "category": "other",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "SRC",
+      "name": "SRC JCR",
+      "aliases": [
+        "jcr",
+        "jrc",
+        "src",
+        "students representative council"
+      ],
+      "category": "student",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "ACO",
+      "name": "Acolatse Hall (Central Female Hall)",
+      "aliases": [
+        "acolatse",
+        "female hall"
+      ],
+      "category": "hostel",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "FARM",
+      "name": "Demonstration Farm",
+      "aliases": [
+        "farm"
+      ],
+      "category": "other",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "BIZC",
+      "name": "Business Centre",
+      "aliases": [
+        "business centre"
+      ],
+      "category": "other",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "SBG",
+      "name": "Staff Bungalows",
+      "aliases": [
+        "staff bungalows"
+      ],
+      "category": "other",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "FLD",
+      "name": "Sports Field",
+      "aliases": [
+        "field",
+        "park",
+        "sports field"
+      ],
+      "category": "sports",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "FAD",
+      "name": "Faculty of Arts and Design",
+      "aliases": [
+        "arts and design",
+        "faculty of arts"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "VCR",
+      "name": "VC Residence",
+      "aliases": [
+        "vc residence",
+        "vice chancellor"
+      ],
+      "category": "other",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "PPS",
+      "name": "Poly Primary",
+      "aliases": [
+        "poly primary",
+        "primary school"
+      ],
+      "category": "other",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "FOB",
+      "name": "Faculty of Business",
+      "aliases": [
+        "business school",
+        "faculty of business"
+      ],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "ADK",
+      "name": "Adaklu Hall (GETFund Hostel)",
+      "aliases": [
+        "adaklu",
+        "getfund hostel"
+      ],
+      "category": "hostel",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "BVC",
+      "name": "Basketball / Volleyball Court",
+      "aliases": [
+        "basketball",
+        "court",
+        "volleyball"
+      ],
+      "category": "sports",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+    },
+    {
+      "id": "AR",
+      "name": "AR Block",
+      "aliases": [
+        "ar block"
+      ],
+      "category": "lecture",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Seen in a campus tour video. Not on the official campus map legend, so its position and full name still need confirming."
     }
   ]
 }
