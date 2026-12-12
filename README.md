@@ -4,13 +4,13 @@ An interactive campus map for **Ho Technical University** (Ho, Ghana). Students,
 
 ## Features
 
-- Satellite view of campus (Esri World Imagery) with a street-map toggle.
+- Our own stylized 3D model of campus, built from student photos and videos (first area: gate, V Block, Kwami Block, auditorium, field).
 - Every building outlined in 3D (outlines from OpenStreetMap), named and clickable.
 - Search by room (`V21`, `v 21`, `V block V21`) or building (`library`, `Nunya`).
 - Building panel: floors, rooms per floor, schematic or real floor plan, highlighted target room.
 - 3D building explorer (Three.js): floors open up into an exploded stack, rooms are labelled 3D tiles with furniture, hover/tap tooltips, and the camera flies to a view from the room's doorway.
 - Buildings colour-coded by type, with hover labels on the campus map.
-- Walking directions from the student's GPS location (free OSM foot routing), with Google Maps as a fallback.
+- Walking directions along the modelled paths, with a choice of starting point.
 - Shareable links: `?room=V21` or `?b=V`. The school portal can link straight to a room this way.
 - Works on phones, no install, no accounts, no paid services.
 
