@@ -133,7 +133,7 @@ export function buildModel({ config, curated, rooms }, osm) {
 
   for (const c of curated) {
     const b = {
-      id: String(c.id), name: c.name, aliases: c.aliases || [], category: c.category || 'other',
+      id: String(c.id), name: c.name, short: c.short || '', aliases: c.aliases || [], category: c.category || 'other',
       floors: c.floors ?? null, photo: c.photo || '', plans: c.plans || {}, note: c.note || '',
       description: c.description || '', verified: !!c.verified, sample: !!c.sample,
       entrance: c.entrance || null, rooms: [], rings: null, osm_id: c.osm_id || null, curated: true,

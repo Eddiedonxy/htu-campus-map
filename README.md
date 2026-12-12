@@ -49,7 +49,7 @@ python3 -m http.server 8000
 
 ## Tech
 
-Plain HTML, CSS and JavaScript (ES modules), [MapLibre GL JS](https://maplibre.org/) 6 and [Three.js](https://threejs.org/) (both copied into `vendor/` by `npm run build`). No build step. Hosted free on Vercel.
+Plain HTML, CSS and JavaScript (ES modules), [Three.js](https://threejs.org/) (copied into `vendor/` by `npm run build`). The campus is our own 3D model in `js/campus3d.js`, built from student photos and videos, not satellite imagery. No build step. Hosted free on Vercel.
 
 ## Credits
 

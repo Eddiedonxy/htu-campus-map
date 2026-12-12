@@ -44,9 +44,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .fab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fab[aria-pressed=true]{background:var(--wine);color:#fff}
 .fab:focus-visible,.btn:focus-visible,.chip:focus-visible,.floor-tab:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.maplibregl-ctrl-top-right{top:calc(74px + 3*52px + var(--sat))!important}
-.maplibregl-ctrl-group{border-radius:12px!important;box-shadow:var(--shadow)!important}
-.maplibregl-ctrl-group button{width:44px!important;height:44px!important}
 
 /* ---------- panel / bottom sheet ---------- */
 .panel{position:fixed;z-index:6;left:12px;top:calc(72px + var(--sat));bottom:12px;width:400px;background:var(--bg);border-radius:var(--r);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;transition:transform .3s ease}
@@ -134,7 +131,6 @@ h1,h2,h3{margin:0;line-height:1.15}
 .blabel.sample{background:rgba(109,26,42,.9)}
 .toast{position:fixed;z-index:9;left:50%;bottom:calc(24px + var(--sab));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;box-shadow:var(--shadow);max-width:90vw}
 @media(max-width:760px){.toast{bottom:auto;top:calc(70px + var(--sat))}}
-.maplibregl-ctrl-attrib{font-size:11px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* ---------- 3D building explorer ---------- */
@@ -164,3 +160,11 @@ body.x-open .fab-col{display:none}
   .x-mini{display:none}
   .x-hint{bottom:auto;top:calc(124px + var(--sat));left:12px;transform:none}
 }
+
+/* 3D campus scene */
+#map{overflow:hidden;background:#dfe7ee}
+#map canvas{display:block;touch-action:none}
+.scene-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.scene-labels .blabel{position:absolute;left:0;top:0;will-change:transform}
+.from{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin:4px 0 10px}
+.from select{flex:1;font:inherit;padding:8px 10px;border-radius:10px;border:1px solid var(--line, #ddd);background:var(--bg);color:inherit}

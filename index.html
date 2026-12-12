@@ -10,11 +10,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div id="map" aria-label="Campus map"></div>
+<div id="map" aria-label="3D campus map"></div>
 
 <header class="top">
   <div class="brand">
@@ -30,10 +29,10 @@
 </header>
 
 <div class="fab-col">
-  <button class="fab" id="btnLayer" title="Switch satellite / map" aria-label="Switch satellite or street map">
-    <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg>
+  <button class="fab" id="btnLayer" title="Whole campus" aria-label="Show the whole campus">
+    <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>
   </button>
-  <button class="fab" id="btn3d" title="Tilt 3D view" aria-label="Toggle 3D tilt">3D</button>
+  <button class="fab" id="btn3d" title="Top-down view" aria-label="Toggle top-down view">2D</button>
   <button class="fab" id="btnList" title="All buildings" aria-label="Show all buildings">
     <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
   </button>

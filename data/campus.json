@@ -24,7 +24,9 @@
       "osm_id": null,
       "location": null,
       "verified": false,
-      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+      "note": "Modelled from DNY's photos: twin arches, gatehouses and flagpoles.",
+      "short": "Main Gate",
+      "description": "The main entrance: twin arches over the dual road. Walk in and V Block is on your right; Kwami Block and the auditorium are on your left."
     },
     {
       "id": "FOK",
@@ -36,11 +38,13 @@
         "kwami"
       ],
       "category": "admin",
-      "floors": null,
+      "floors": 3,
       "osm_id": null,
       "location": null,
       "verified": false,
-      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+      "note": "Seen from the gatehouse in DNY's photo. Shape and position are a rough guess until we film around it.",
+      "short": "Kwami Block",
+      "description": "Main administration block, just inside the gate on the left, with a paved car park and teal shade canopies."
     },
     {
       "id": "AUD",
@@ -51,11 +55,13 @@
         "gm afeti"
       ],
       "category": "hall",
-      "floors": null,
+      "floors": 4,
       "osm_id": null,
       "location": null,
       "verified": false,
-      "note": "Name from the official HTU campus map (Alumni Association). Position on the map still to be confirmed."
+      "note": "Modelled from DNY's photos. Inside rooms not mapped yet.",
+      "short": "Afeti Auditorium",
+      "description": "Big cream hall with a gabled roof and glass-block towers, on the left of the main road opposite the ATM. Its front faces the field, and the brick walkway leads up to it."
     },
     {
       "id": "V",
@@ -66,22 +72,15 @@
         "v building"
       ],
       "category": "lecture",
-      "floors": 3,
+      "floors": 4,
       "osm_id": null,
-      "location": {
-        "type": "box",
-        "center": [
-          0.4672,
-          6.5893
-        ],
-        "width_m": 46,
-        "depth_m": 16,
-        "rotation": 15
-      },
+      "location": null,
       "entrance": null,
       "verified": false,
       "sample": true,
-      "note": "Real name from the official campus map (Asogli Complex is V Block). Its position on this map and its room list are still SAMPLES until the campus walk."
+      "note": "Shape and position modelled from DNY's photos (ground + 3 floors). The room list is still a SAMPLE until the classroom videos come in.",
+      "short": "V Block",
+      "description": "Long four-storey lecture block beside the main road, just inside the gate. Enter through the arched doors under the “V ASOGLI COMPLEX” stair tower."
     },
     {
       "id": "NRSF",

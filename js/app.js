@@ -1,5 +1,5 @@
-import * as maplibregl from '../vendor/maplibre-gl.mjs';
-import { loadCampus, loadOSM, buildModel, search, floorName, CATEGORY, distanceM, norm } from './data.js';
+import { loadCampus, buildModel, search, floorName, CATEGORY, norm } from './data.js';
+import { createCampus, PLACES, FOOTPRINTS, route } from './campus3d.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,132 +14,32 @@ const ICON = {
   ext: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>',
 };
 
-let model, map, state = { building: null, room: null, floor: 0, sat: true, tilt: true, orbit: false, route: null };
-const labels = new Map();
+let model, scene, state = { building: null, room: null, floor: 0, top: false, route: null };
 
-// ---------------- map ----------------
-function makeStyle() {
-  return {
-    version: 8,
-    sources: {
-      sat: { type: 'raster', tileSize: 256, maxzoom: 19,
-        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-        attribution: 'Imagery © <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics' },
-      osm: { type: 'raster', tileSize: 256, maxzoom: 19,
-        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' },
+// ---------------- campus scene ----------------
+function initScene() {
+  scene = createCampus({
+    host: $('#map'),
+    onPick: id => openBuilding(byKey(id), { fly: true }),
+    onHover: (id, x, y) => {
+      const b = id && byKey(id);
+      tip(b ? `<b>${esc(b.name)}</b> · ${esc(CATEGORY[b.category] || 'Building')}${b.rooms.length ? ` · ${b.rooms.length} rooms` : ''}` : null, x, y);
     },
-    layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#1b1a17' } },
-      { id: 'osm', type: 'raster', source: 'osm', layout: { visibility: 'none' } },
-      { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-saturation': 0.05, 'raster-contrast': 0.05 } },
-    ],
-  };
-}
-
-function buildingsGeoJSON() {
-  return {
-    type: 'FeatureCollection',
-    features: model.buildings.filter(b => b.rings).map((b, i) => ({
-      type: 'Feature', id: i,
-      properties: { key: b.id, named: b.name ? 1 : 0, sample: b.sample ? 1 : 0, cat: b.curated ? b.category : 'none', h: Math.max(1, b.floors || 1) * 3.6 },
-      geometry: { type: 'Polygon', coordinates: b.rings },
-    })),
-  };
-}
-const featureIdOf = new Map();
-
-function addLayers() {
-  const gj = buildingsGeoJSON();
-  gj.features.forEach(f => featureIdOf.set(f.properties.key, f.id));
-  map.addSource('bld', { type: 'geojson', data: gj });
-  if (model.boundary) {
-    map.addSource('campus', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: model.boundary } } });
-    map.addLayer({ id: 'campus-line', type: 'line', source: 'campus', paint: { 'line-color': '#f3b61f', 'line-width': 2.5, 'line-dasharray': [2, 1.5], 'line-opacity': .9 } });
-  }
-  map.addLayer({ id: 'bld-3d', type: 'fill-extrusion', source: 'bld', paint: {
-    'fill-extrusion-color': ['case',
-      ['boolean', ['feature-state', 'sel'], false], '#f3b61f',
-      ['boolean', ['feature-state', 'hover'], false], '#f7d27a',
-      ['==', ['get', 'sample'], 1], '#c0566a',
-      ['match', ['get', 'cat'],
-        'lecture', '#e9d6a7', 'department', '#b9d0e6', 'library', '#c9b6e4', 'hall', '#f0c2a8', 'admin', '#e8b4bd',
-        'hostel', '#bfe0c7', 'food', '#f4d7a1', 'sports', '#cfe3a6', 'health', '#f2b8b8', 'student', '#d7c8ef',
-        ['case', ['==', ['get', 'named'], 1], '#efe6ea', '#c9c3c6']]],
-    'fill-extrusion-height': ['get', 'h'],
-    'fill-extrusion-opacity': 0.82,
-  } });
-  map.addLayer({ id: 'bld-line', type: 'line', source: 'bld', paint: {
-    'line-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#f3b61f', '#ffffff'],
-    'line-width': ['case', ['boolean', ['feature-state', 'sel'], false], 3, 1], 'line-opacity': .7 } });
-  map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0b2e6b', 'line-width': 9 } });
-  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#3d8bff', 'line-width': 5 } });
-
-  let hover = null;
-  map.on('mousemove', 'bld-3d', e => {
-    const id = e.features[0]?.id; if (id === hover) return;
-    if (hover != null) map.setFeatureState({ source: 'bld', id: hover }, { hover: false });
-    hover = id; map.setFeatureState({ source: 'bld', id }, { hover: true }); map.getCanvas().style.cursor = 'pointer';
   });
-  map.on('mousemove', 'bld-3d', e => {
-    const b = byKey(e.features[0]?.properties.key); if (!b) return;
-    tip(`<b>${esc(b.name || 'Unnamed building')}</b> · ${esc(CATEGORY[b.category] || 'Building')}${b.rooms.length ? ` · ${b.rooms.length} rooms` : ''}`, e.originalEvent.clientX, e.originalEvent.clientY);
-  });
-  map.on('mouseleave', 'bld-3d', () => tip(null));
-  map.on('mouseleave', 'bld-3d', () => { if (hover != null) map.setFeatureState({ source: 'bld', id: hover }, { hover: false }); hover = null; map.getCanvas().style.cursor = ''; });
-  map.on('click', e => {
-    if (DEV) toast(`Tapped point: [${e.lngLat.lng.toFixed(6)}, ${e.lngLat.lat.toFixed(6)}]`, 6000);
-    const f = map.queryRenderedFeatures(e.point, { layers: ['bld-3d'] })[0];
-    if (f) openBuilding(byKey(f.properties.key), { fly: true });
-  });
-
-  // pill labels for named buildings
-  for (const b of model.buildings) {
-    if (!b.name || !b.center) continue;
-    const el = document.createElement('button');
-    el.className = 'blabel' + (b.sample ? ' sample' : '');
-    el.textContent = b.name;
-    el.addEventListener('click', ev => { ev.stopPropagation(); openBuilding(b, { fly: true }); });
-    const m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -6] }).setLngLat(b.center).addTo(map);
-    labels.set(b.id, { el, m });
-  }
-  const showLabels = () => { const z = map.getZoom(); for (const [id, { el }] of labels) el.style.display = (z > 15.6 || id === state.building?.id) ? '' : 'none'; };
-  map.on('zoom', showLabels); showLabels();
+  for (const b of model.buildings) if (b.inScene) scene.addLabel(b.id, b.short || b.name);
+  window.__scene = scene;
 }
 
 const byKey = k => model.buildings.find(b => b.id === k);
 
-function select(b) {
-  map.removeFeatureState({ source: 'bld' });
-  for (const { el } of labels.values()) el.classList.remove('sel');
-  if (!b) return;
-  const fid = featureIdOf.get(b.id);
-  if (fid != null) map.setFeatureState({ source: 'bld', id: fid }, { sel: true });
-  const l = labels.get(b.id); if (l) { l.el.classList.add('sel'); l.el.style.display = ''; }
-}
-
-function padding() {
-  if (isPhone()) return { top: 80, bottom: Math.round(innerHeight * 0.5), left: 20, right: 20 };
-  return { top: 90, bottom: 40, left: 440, right: 70 };
-}
+function select(b) { scene.select(b?.id || null); }
 
 function flyToBuilding(b, then) {
-  if (!b.center) return;
-  stopOrbit();
-  map.flyTo({ center: b.center, zoom: 18.3, pitch: state.tilt ? 62 : 0, bearing: map.getBearing() - 25, padding: padding(), duration: reduceMotion ? 0 : 2200, essential: true });
-  map.once('moveend', () => then ? then() : startOrbit());
+  if (!b.inScene) return;
+  scene.focus(b.id);
+  if (then) setTimeout(() => then(), reduceMotion ? 0 : 1900);
 }
-
-// Slow "drone" orbit around the selected building, stopped by any touch.
-let raf = 0;
-function startOrbit() {
-  if (reduceMotion || !state.tilt) return;
-  state.orbit = true; let last = performance.now();
-  const step = t => { if (!state.orbit) return; map.setBearing(map.getBearing() + (t - last) * 0.006); last = t; raf = requestAnimationFrame(step); };
-  raf = requestAnimationFrame(step);
-}
-function stopOrbit() { state.orbit = false; cancelAnimationFrame(raf); }
+function stopOrbit() { scene?.stop(); }
 
 // ---------------- panel ----------------
 const panel = $('#panel'), body = $('#panelBody');
@@ -151,11 +51,11 @@ $('#grip').addEventListener('click', () => panel.classList.toggle('peek'));
 
 function home() {
   state.building = state.room = null; select(null); clearRoute(); setURL();
-  const named = model.buildings.filter(b => b.curated && b.name);
+  const named = model.buildings.filter(b => b.inScene);
   showPanel(`
     <p class="eyebrow">${esc(model.config.name)}</p>
     <h1 class="title">Find your classroom</h1>
-    <p class="lead">Type a room like <b>V21</b> or a building name. We’ll fly you there in 3D, show the floor and walk you to the door.</p>
+    <p class="lead">Type a room like <b>V21</b> or a building name. We’ll fly you there in 3D, open the building floor by floor and show you the walk.</p>
     <div class="chips">${named.slice(0, 8).map(b => `<button class="chip" data-b="${esc(b.id)}">${esc(b.name.replace(' (sample)', ''))}</button>`).join('')}</div>
     <div class="row"><button class="btn primary" id="tryV21">Try “V21”</button><button class="btn" id="seeAll">All buildings</button></div>
     ${footer()}`, { peek: true });
@@ -165,22 +65,22 @@ function home() {
 }
 
 function footer() {
-  return `<p class="foot">Satellite imagery © Esri. Building outlines © OpenStreetMap contributors. Some buildings and rooms are still being mapped. ${model.buildings.some(b => b.sample) ? 'Red buildings are samples.' : ''}</p>`;
+  return `<p class="foot">Our own 3D model of campus, built from students’ photos. This first draft covers the main gate, V Block, Kwami Block, the auditorium and the field; more of campus is added one building at a time.</p>`;
 }
 
 function directory() {
   stopOrbit(); closeExplorer(); state.building = state.room = null; select(null); setURL();
   const named = model.buildings.filter(b => b.name).sort((a, b) => a.name.localeCompare(b.name));
-  const unnamed = model.buildings.filter(b => !b.name && b.rings).length;
+  const unnamed = 0;
   const groups = {};
   for (const b of named) (groups[CATEGORY[b.category] || 'Building'] ||= []).push(b);
   showPanel(`
     <button class="btn ghost" id="back">${ICON.back} Back</button>
     <h1 class="title" style="margin-top:12px">All buildings</h1>
-    <p class="lead">${named.length} named${unnamed ? `, ${unnamed} still to be named` : ''}.</p>
+    <p class="lead">${named.filter(b => b.inScene).length} of ${named.length} are in 3D so far. The rest are added one at a time.</p>
     ${Object.entries(groups).map(([g, list]) => `<p class="sect">${esc(g)}</p><ul class="dir">${list.map(b => `
-      <li><button data-b="${esc(b.id)}"><span class="badge ${b.rings ? '' : 'pending'}">${esc(b.id.startsWith('osm') ? '•' : b.id.slice(0, 4))}</span>
-      <span><span class="t">${esc(b.name)}</span><span class="s">${b.rings ? (b.rooms.length ? `${b.rooms.length} rooms` : 'On the map') : 'Location coming soon'}</span></span></button></li>`).join('')}</ul>`).join('')}
+      <li><button data-b="${esc(b.id)}"><span class="badge ${b.inScene ? '' : 'pending'}">${esc(b.id.startsWith('osm') ? '•' : b.id.slice(0, 4))}</span>
+      <span><span class="t">${esc(b.name)}</span><span class="s">${b.inScene ? (b.rooms.length ? `${b.rooms.length} rooms` : 'In 3D now') : 'Coming soon'}</span></span></button></li>`).join('')}</ul>`).join('')}
     ${footer()}`);
   $('#back').onclick = home;
   body.querySelectorAll('[data-b]').forEach(x => x.onclick = () => openBuilding(byKey(x.dataset.b), { fly: true }));
@@ -188,6 +88,7 @@ function directory() {
 
 function openBuilding(b, { fly = false, room = null, explore = true } = {}) {
   if (!b) return;
+  if (!b.inScene) fly = false;
   clearRoute();
   const same = xp && xp.building === b;
   if (xp && !same) closeExplorer();
@@ -206,7 +107,7 @@ let xp = null;
 async function openExplorer(b, room) {
   if (xp?.building === b) return;
   stopOrbit();
-  const el = $('#explorer'); el.hidden = false; document.body.classList.add('x-open');
+  const el = $('#explorer'); el.hidden = false; document.body.classList.add('x-open'); setTimeout(() => xp && scene.pause(true), 500);
   const { createExplorer } = await import('./explorer.js');
   if (state.building !== b) { el.hidden = true; document.body.classList.remove('x-open'); return; }
   const ctl = createExplorer({
@@ -232,23 +133,18 @@ function hideHint() { $('#xHint').style.opacity = 0; }
 function closeExplorer() {
   if (!xp) return;
   const el = $('#explorer'); el.classList.remove('on'); document.body.classList.remove('x-open');
-  const old = xp; xp = null; tip(null);
+  const old = xp; xp = null; tip(null); scene.pause(false);
   setTimeout(() => { old.ctl.dispose(); if (!xp) el.hidden = true; $('#xHint').style.opacity = 1; }, reduceMotion ? 0 : 450);
 }
 $('#xBack').onclick = () => { closeExplorer(); if (state.building) { flyToBuilding(state.building); setTimeout(renderBuilding, 0); } };
 
 // Small campus overview with the current building highlighted.
 function miniMap(b) {
-  const all = model.buildings.filter(x => x.rings);
-  const pts = (model.boundary || all.flatMap(x => x.rings[0]));
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const k = Math.cos(6.59 * Math.PI / 180), w = (x1 - x0) * k || 1, h = (y1 - y0) || 1, S = 100 / Math.max(w, h);
-  const P = ([x, y]) => `${((x - x0) * k * S).toFixed(1)},${((y1 - y) * S).toFixed(1)}`;
-  const poly = (r, c) => `<polygon points="${r.map(P).join(' ')}" ${c}/>`;
-  return `<span class="lbl">Campus</span><svg viewBox="-4 -4 ${w * S + 8} ${h * S + 8}" preserveAspectRatio="xMidYMid meet">
-    ${model.boundary ? poly(model.boundary, 'fill="#dfe8d6" stroke="#b9c7ad" stroke-width="1"') : ''}
-    ${all.map(x => poly(x.rings[0], x === b ? 'fill="#f3b61f" stroke="#6d1a2a" stroke-width="1.5"' : 'fill="#c9c3c6"')).join('')}
+  const P = ([x0, z0, x1, z1]) => `x="${x0}" y="${z0}" width="${x1 - x0}" height="${z1 - z0}"`;
+  return `<span class="lbl">Campus</span><svg viewBox="-160 -175 240 200" preserveAspectRatio="xMidYMid meet">
+    <rect x="-117" y="-122" width="104" height="116" fill="#dfe8d6"/>
+    <rect x="-4" y="-172" width="8" height="172" fill="#9a9a9e"/>
+    ${Object.entries(FOOTPRINTS).map(([id, f]) => `<rect ${P(f)} rx="1.5" fill="${id === b.id ? '#f3b61f' : '#c9c3c6'}" ${id === b.id ? 'stroke="#6d1a2a" stroke-width="2"' : ''}/>`).join('')}
   </svg>`;
 }
 
@@ -281,7 +177,7 @@ function renderBuilding() {
       ${!r && b.center ? `<button class="btn primary" id="dir">${ICON.walk} Directions</button>` : ''}
       <button class="btn" id="share">${ICON.share} Share</button>
     </div>
-    ${b.center ? '' : `<p class="muted">We know this building exists but haven’t placed it on the map yet.</p>`}
+    ${b.center ? '' : `<p class="muted">This building is on the official campus map. We haven’t modelled it in 3D yet; it’s coming one building at a time.</p>`}
     <div id="routeBox"></div>
     ${b.rooms.length ? `
       <h2 style="font-size:17px;margin-top:6px">Floors</h2>
@@ -291,11 +187,11 @@ function renderBuilding() {
     <div class="facts">
       <div class="fact"><b>${b.floors ?? '–'}</b><span>${b.floors === 1 ? 'floor' : 'floors'}</span></div>
       <div class="fact"><b>${b.rooms.length || '–'}</b><span>rooms listed</span></div>
-      <div class="fact"><b>${b.center ? walkingFromCentre(b) : '–'}</b><span>from campus centre</span></div>
+      <div class="fact"><b>${b.center ? walkingFromCentre(b) : '–'}</b><span>walk from the gate</span></div>
     </div>
     ${DEV && b.osm_id ? `<p class="muted">OSM id: ${esc(b.osm_id)}</p>` : ''}
     ${footer()}`, { peek: isPhone() && (!r || !!xp) });
-  $('#back').onclick = () => { stopOrbit(); closeExplorer(); home(); map.easeTo({ center: model.config.center, zoom: model.config.zoom, pitch: state.tilt ? 45 : 0, padding: padding(), duration: reduceMotion ? 0 : 1200 }); };
+  $('#back').onclick = () => { closeExplorer(); home(); scene.overview(); };
   $('#share').onclick = share;
   for (const id of ['#dir', '#dir2']) { const d = $(id); if (d) d.onclick = () => { closeExplorer(); panel.classList.remove('peek'); directions(b); }; }
   const x = $('#explore'); if (x) x.onclick = () => openExplorer(b, state.room);
@@ -304,8 +200,9 @@ function renderBuilding() {
 }
 
 function walkingFromCentre(b) {
-  const m = distanceM(model.config.center, b.center);
-  return m < 60 ? 'at centre' : `${Math.max(1, Math.round(m / 80))} min`;
+  if (b.id === 'GATE') return 'here';
+  const r = route('GATE', b.id);
+  return r ? `${Math.max(1, Math.round(r.metres / 75))} min` : '–';
 }
 
 function renderFloor() {
@@ -346,58 +243,34 @@ function planSVG(rooms) {
 }
 
 // ---------------- directions ----------------
-function clearRoute() { state.route = null; map?.getSource('route')?.setData({ type: 'FeatureCollection', features: [] }); }
+// Walking routes follow the paths in our 3D model. Pick where you are starting from.
+function clearRoute() { state.route = null; scene?.clearRoute(); }
 
-function directions(b) {
+function directions(b, fromId) {
   const box = $('#routeBox');
-  const dest = b.entrance || b.center;
-  const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${dest[1]},${dest[0]}&travelmode=walking`;
-  if (!navigator.geolocation) { box.innerHTML = `<p class="note">Your browser can’t share your location. <a href="${gmaps}" target="_blank" rel="noopener">Open walking directions in Google Maps</a>.</p>`; return; }
-  box.innerHTML = `<p class="muted">Finding where you are…</p>`;
-  navigator.geolocation.getCurrentPosition(async pos => {
-    const from = [pos.coords.longitude, pos.coords.latitude];
-    geo?.trigger?.();
-    const far = distanceM(from, model.config.center) > 5000;
-    let line = null, dist = null, secs = null, steps = [];
-    try {
-      const url = `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${from[0]},${from[1]};${dest[0]},${dest[1]}?overview=full&geometries=geojson&steps=true`;
-      const res = await fetch(url); const j = await res.json();
-      const rt = j.routes?.[0];
-      if (rt) {
-        line = rt.geometry.coordinates; dist = rt.distance; secs = rt.distance / 1.25;
-        steps = rt.legs[0].steps.map(s => stepText(s)).filter(Boolean).slice(0, 12);
-        line.push(dest);
-      }
-    } catch (e) {}
-    if (!line) { line = [from, dest]; dist = distanceM(from, dest); secs = dist / 1.25; }
-    stopOrbit();
-    map.getSource('route').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: line } });
-    const bounds = line.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(line[0], line[0]));
-    map.fitBounds(bounds, { padding: padding(), pitch: 35, duration: reduceMotion ? 0 : 1500, maxZoom: 18.5 });
-    const min = Math.max(1, Math.round(secs / 60));
-    box.innerHTML = `
-      <div class="target" style="background:#0b2e6b"><span class="code" style="color:#9cc3ff">${min}<small style="font-size:14px"> min</small></span>
-      <span class="where"><b>${dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km'} walk</b>to ${esc(b.name || 'the building')}</span></div>
-      ${far ? `<p class="note">You seem to be away from campus, so this route may be long.</p>` : ''}
-      ${steps.length ? `<ol class="steps">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
-      <div class="row"><a class="btn" href="${gmaps}" target="_blank" rel="noopener">${ICON.ext} Google Maps</a><button class="btn ghost" id="endRoute">End route</button></div>`;
-    $('#endRoute').onclick = () => { clearRoute(); box.innerHTML = ''; flyToBuilding(b); };
-    $('#panelBody').scrollTop = 0;
-  }, err => {
-    box.innerHTML = `<p class="note">We couldn’t get your location${err.code === 1 ? ' because permission was denied. Allow location for this site and try again' : ''}. <a href="${gmaps}" target="_blank" rel="noopener">Open walking directions in Google Maps</a>.</p>`;
-  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
-}
-
-function stepText(s) {
-  const m = s.maneuver || {}, road = s.name ? ` onto ${s.name}` : '';
-  const d = s.distance >= 5 ? ` for ${Math.round(s.distance)} m` : '';
-  if (m.type === 'depart') return `Start walking${s.name ? ' on ' + s.name : ''}${d}`;
-  if (m.type === 'arrive') return 'Arrive at the building';
-  const mod = m.modifier ? m.modifier.replace('slight ', 'slightly ').replace('sharp ', 'sharp ') : '';
-  if (m.type === 'turn' || m.type === 'end of road' || m.type === 'fork') return `Turn ${mod}${road}${d}`;
-  if (m.type === 'continue' || m.type === 'new name') return `Continue${mod && mod !== 'straight' ? ' ' + mod : ''}${road}${d}`;
-  if (s.distance < 5) return null;
-  return `Keep going${road}${d}`;
+  const starts = model.buildings.filter(x => x.inScene && x.id !== b.id);
+  if (!starts.length) { box.innerHTML = ''; return; }
+  fromId ||= starts.some(x => x.id === 'GATE') ? 'GATE' : starts[0].id;
+  const r = route(fromId, b.id);
+  if (!r) { box.innerHTML = `<p class="note">We don’t have a walking path to this building yet.</p>`; return; }
+  state.route = r; scene.showRoute(r.points);
+  const min = Math.max(1, Math.round(r.metres / 75));
+  const steps = r.steps.map((s, i) => {
+    const d = `${Math.round(s.d / 5) * 5 || 5} m`;
+    if (i === 0 && /gate/.test(s.name)) return `Start at the main gate`;
+    return `${i === 0 ? 'Start' : 'Then go'} along ${s.name} for about ${d}`;
+  });
+  steps.push(`You’ve reached ${b.short || b.name}${state.room ? `. Go to ${floorName(state.room.floor).toLowerCase()} for ${state.room.code}` : ''}`);
+  box.innerHTML = `
+    <label class="from">Starting from
+      <select id="fromSel">${starts.map(x => `<option value="${esc(x.id)}" ${x.id === fromId ? 'selected' : ''}>${esc(x.short || x.name)}</option>`).join('')}</select></label>
+    <div class="target" style="background:#0b2e6b"><span class="code" style="color:#9cc3ff">${min}<small style="font-size:14px"> min</small></span>
+    <span class="where"><b>${Math.round(r.metres / 5) * 5} m walk</b>to ${esc(b.short || b.name)}</span></div>
+    <ol class="steps">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+    <p class="muted">Paths are a first draft from photos and will be checked on the campus walk.</p>
+    <div class="row"><button class="btn ghost" id="endRoute">End route</button></div>`;
+  $('#fromSel').onchange = e => directions(b, e.target.value);
+  $('#endRoute').onclick = () => { clearRoute(); box.innerHTML = ''; flyToBuilding(b); };
 }
 
 // ---------------- search UI ----------------
@@ -451,35 +324,22 @@ async function share() {
 let tt;
 function toast(msg, ms = 2400) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, ms); }
 
-let geo;
 function initControls() {
-  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
-  geo = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showAccuracyCircle: true });
-  map.addControl(geo, 'top-right');
-  map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
   const lb = $('#btnLayer'), tb = $('#btn3d');
-  tb.setAttribute('aria-pressed', 'true');
-  lb.onclick = () => { state.sat = !state.sat; map.setLayoutProperty('sat', 'visibility', state.sat ? 'visible' : 'none'); map.setLayoutProperty('osm', 'visibility', state.sat ? 'none' : 'visible'); toast(state.sat ? 'Satellite view' : 'Street map'); };
-  tb.onclick = () => { state.tilt = !state.tilt; tb.setAttribute('aria-pressed', String(state.tilt)); stopOrbit(); map.easeTo({ pitch: state.tilt ? 60 : 0, duration: 700 }); };
+  lb.onclick = () => { closeExplorer(); clearRoute(); scene.overview(); };
+  tb.setAttribute('aria-pressed', 'false');
+  tb.onclick = () => { state.top = !state.top; tb.setAttribute('aria-pressed', String(state.top)); scene.setTopDown(state.top); };
   $('#btnList').onclick = directory;
-  for (const ev of ['mousedown', 'touchstart', 'wheel']) map.getCanvas().addEventListener(ev, stopOrbit, { passive: true });
 }
 
 // ---------------- boot ----------------
 (async function boot() {
   showPanel(`<p class="eyebrow">Ho Technical University</p><h1 class="title">Loading the campus…</h1><p class="lead">Fetching buildings and rooms.</p>`, { peek: true });
   const data = await loadCampus();
-  map = new maplibregl.Map({
-    container: 'map', style: makeStyle(), center: data.config.center, zoom: data.config.zoom - 1.2,
-    pitch: 0, bearing: 0, maxPitch: 75, attributionControl: { compact: true }, hash: false,
-  });
-  window.__map = map;
-  const osmPromise = loadOSM(data.config.osm_campus_way).catch(() => ({ boundary: null, buildings: [] }));
-  await new Promise(r => map.once('load', r));
-  const osm = await osmPromise;
-  model = buildModel(data, osm);
+  model = buildModel(data, { boundary: null, buildings: [] });
+  for (const b of model.buildings) if (PLACES[b.id]) { b.inScene = true; b.center = PLACES[b.id].pos; b.entrance = PLACES[b.id].door; }
   window.__model = model;
-  initControls(); addLayers();
+  initScene(); initControls();
 
   const p = new URLSearchParams(location.search);
   const roomQ = p.get('room'), bQ = p.get('b');
@@ -488,9 +348,8 @@ function initControls() {
   else if (bQ && byKey(bQ)) openBuilding(byKey(bQ), { fly: true });
   else {
     home();
-    map.flyTo({ center: data.config.center, zoom: data.config.zoom, pitch: 45, bearing: -15, padding: padding(), duration: reduceMotion ? 0 : 2600 });
+    scene.overview(reduceMotion ? 0 : 2600);
   }
-  if (!osm.buildings.length) toast('Building outlines from OpenStreetMap could not load. Showing saved buildings only.', 4000);
 })().catch(err => {
   console.error(err);
   showPanel(`<h1 class="title">Something went wrong</h1><p class="lead">${esc(err.message)}</p>`);

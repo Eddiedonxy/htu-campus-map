@@ -1,15 +1,14 @@
 {
   "name": "htu-campus-map",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Interactive campus map for Ho Technical University",
   "scripts": {
-    "vendor": "mkdir -p vendor && cp node_modules/maplibre-gl/dist/maplibre-gl.mjs node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs node_modules/maplibre-gl/dist/maplibre-gl.css vendor/ && mkdir -p vendor/three && cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js node_modules/three/examples/jsm/controls/OrbitControls.js vendor/three/",
+    "vendor": "mkdir -p vendor/three && cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js node_modules/three/examples/jsm/controls/OrbitControls.js vendor/three/",
     "build": "npm run vendor && rm -rf dist && mkdir dist && cp -r index.html css js data img vendor dist/",
     "start": "python3 -m http.server 8000"
   },
   "dependencies": {
-    "maplibre-gl": "6.18.0",
     "three": "0.187.0"
   }
 }
