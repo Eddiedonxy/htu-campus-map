@@ -4,7 +4,7 @@
   "private": true,
   "description": "Interactive campus map for Ho Technical University",
   "scripts": {
-    "vendor": "mkdir -p vendor/three && cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js node_modules/three/examples/jsm/controls/OrbitControls.js vendor/three/",
+    "vendor": "rm -rf vendor/three && mkdir -p vendor/three/jsm && cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js vendor/three/ && cp -r node_modules/three/examples/jsm/controls node_modules/three/examples/jsm/environments node_modules/three/examples/jsm/objects node_modules/three/examples/jsm/postprocessing node_modules/three/examples/jsm/shaders node_modules/three/examples/jsm/math node_modules/three/examples/jsm/utils vendor/three/jsm/",
     "build": "npm run vendor && rm -rf dist && mkdir dist && cp -r index.html css js data img vendor dist/",
     "start": "python3 -m http.server 8000"
   },

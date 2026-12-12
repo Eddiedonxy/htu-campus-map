@@ -65,7 +65,7 @@ function home() {
 }
 
 function footer() {
-  return `<p class="foot">Our own 3D model of campus, built from students’ photos. This first draft covers the main gate, V Block, Kwami Block, the auditorium and the field; more of campus is added one building at a time.</p>`;
+  return `<p class="foot">Our own 3D model of campus, built from students’ photos. This first draft covers the main gate, V Block, the auditorium and the field; more of campus is added one building at a time.</p>`;
 }
 
 function directory() {
@@ -142,8 +142,8 @@ $('#xBack').onclick = () => { closeExplorer(); if (state.building) { flyToBuildi
 function miniMap(b) {
   const P = ([x0, z0, x1, z1]) => `x="${x0}" y="${z0}" width="${x1 - x0}" height="${z1 - z0}"`;
   return `<span class="lbl">Campus</span><svg viewBox="-160 -175 240 200" preserveAspectRatio="xMidYMid meet">
-    <rect x="-117" y="-122" width="104" height="116" fill="#dfe8d6"/>
-    <rect x="-4" y="-172" width="8" height="172" fill="#9a9a9e"/>
+    <rect x="-110" y="-150" width="100" height="92" fill="#dfe8d6"/>
+    <rect x="-3.75" y="-150" width="7.5" height="150" fill="#9a9a9e"/>
     ${Object.entries(FOOTPRINTS).map(([id, f]) => `<rect ${P(f)} rx="1.5" fill="${id === b.id ? '#f3b61f' : '#c9c3c6'}" ${id === b.id ? 'stroke="#6d1a2a" stroke-width="2"' : ''}/>`).join('')}
   </svg>`;
 }

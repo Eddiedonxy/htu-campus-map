@@ -1,7 +1,7 @@
 // 3D building explorer: stacked, exploded floors with clickable rooms,
 // a hover tooltip and a camera that flies to a "view from the doorway".
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { OrbitControls } from '../vendor/three/jsm/controls/OrbitControls.js';
 
 const ROOM_W = 7, ROOM_D = 6, CORR = 2.8, WALL_H = 1.35, SLAB = 0.3, FLOOR_H = 3.4, GAP = 5.6, STAIR_W = 4.5;
 const TYPE_COLOR = { classroom: 0xf4efe6, lab: 0xdce9f2, office: 0xece4f3, toilet: 0xe3eeea, store: 0xeceae6, hall: 0xf6e9d8, other: 0xefefef };

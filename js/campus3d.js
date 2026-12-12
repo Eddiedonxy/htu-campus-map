@@ -1,54 +1,54 @@
-// Our own stylized 3D model of the HTU campus, drawn from student photos.
-// Units are metres. x points east, z points south (towards the main gate),
-// so the campus lies at negative z. The gate is at (0, 0).
+// Our own 3D model of the HTU campus, built only from what DNY's photos and
+// videos show. Units are metres. x points east-ish (V Block side), z points
+// out through the main gate, so the campus lies at negative z. The gate's
+// right-hand arch (over the road) is at x = 0, z = 0.
 //
-// First area (DNY's photos and videos, 12 Dec 2026): main gate, the dual main road
-// with its shrub median, Asogli Complex (V Block), the ATM crossing, F. O. Kwami
-// Block, the G. M. Afeti Auditorium and the field with its brick walkway.
-// Distances come from the walk video (gate to the ATM is about 100 m) and the
-// videos' GPS stamps; it is a draft until it is checked on campus.
+// First area (12 Dec 2026): the main gate, the road in past V Block to the ATM
+// crossing, Asogli Complex (V Block), the G. M. Afeti Auditorium just inside the
+// gate on the left, and the field with its brick walkway behind it.
+// Distances come from the walk video (gate to the ATM is about 90 m).
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { OrbitControls } from '../vendor/three/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from '../vendor/three/jsm/environments/RoomEnvironment.js';
+import { buildVBlock } from './models/vblock.js';
+import { buildAuditorium, buildGate, buildFence } from './models/buildings.js';
+import { addNature, grassTexture, paverTexture, asphaltTexture, noiseTexture, cloudTexture } from './models/nature.js';
+import { Builder } from './models/kit.js';
+import { EffectComposer } from '../vendor/three/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from '../vendor/three/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from '../vendor/three/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from '../vendor/three/jsm/postprocessing/OutputPass.js';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-const C = {
-  cream: 0xf1e6c8, creamDark: 0xe2d3ad, vWall: 0xe3d7bf, vShade: 0xcfc1a5, white: 0xf7f5ef,
-  rail: 0x7a4a2c, grass: 0xb9b27a, grassGreen: 0x9fae6a, brick: 0xb88b6a, asphalt: 0x4a4b4f,
-  kerb: 0xf2f0ea, glass: 0x9fc3cf, glassBlock: 0xcfe3ea, roof: 0xd8d2c4, leaf: 0x557a3a, leaf2: 0x6b8d43, trunk: 0x6b5643,
-  wine: 0x6d1a2a, gold: 0xf3b61f,
-};
+const C = { wine: 0x6d1a2a, gold: 0xf3b61f };
 
 // ---------- what is in the scene (used by app.js too) ----------
 // pos = label anchor / camera target, door = where walking routes end.
 export const PLACES = {
-  GATE: { pos: [0, 0], door: [0, -3], h: 10, view: { dist: 55, az: 20, el: 22 } },
-  V: { pos: [24, -52], door: [12, -76], h: 18, view: { dist: 100, az: 250, el: 28 } },
-  FOK: { pos: [-42, -34], door: [-26, -34], h: 14, view: { dist: 85, az: 110, el: 30 } },
-  AUD: { pos: [-50, -88], door: [-50, -110], h: 22, view: { dist: 110, az: 200, el: 26 } },
+  GATE: { pos: [-4.35, 0], door: [0, -3], h: 10, view: { dist: 50, az: 20, el: 14 } },
+  V: { pos: [17, -50], door: [8.4, -75.5], h: 18, view: { dist: 78, az: 262, el: 12 } },
+  AUD: { pos: [-43, -28], door: [-43, -52], h: 24, view: { dist: 92, az: 120, el: 16 } },
 };
 // Ground footprints for the mini-map: [x0, z0, x1, z1].
 export const FOOTPRINTS = {
-  GATE: [-9, -1, 9, 1], V: [13, -92, 31, -18], FOK: [-58, -46, -28, -22], AUD: [-74, -106, -26, -71],
+  GATE: [-13.5, -1, 5, 1], V: [8.9, -91, 23.5, -18], AUD: [-63, -50, -18, -11],
 };
-export const BOUNDS = { x0: -160, x1: 70, z0: -230, z1: 20 };
+export const BOUNDS = { x0: -150, x1: 70, z0: -180, z1: 60 };
 
-// Walking network. Each edge has a short name used in the step-by-step text.
+// Walking network, only along surfaces seen in the footage.
 const NODES = {
-  gate: [0, -3], gateW: [-15, -5], gateE: [9.2, -5],
-  roadV: [9.2, -76], vDoor: [12, -76], roadX: [9.2, -100], fieldX: [-11, -100], svcX: [-15, -100],
-  svcK: [-15, -34], fokDoor: [-26, -34],
-  court: [-22, -110], audFront: [-50, -110], walkTop: [-50, -200], svcN: [-15, -200],
+  gate: [0, -3], gateW: [-13.5, -4], roadV: [5.2, -75.5], vDoor: [8.4, -75.5], roadX: [5.2, -96], roadXW: [-3.5, -96],
+  fieldX: [-10, -96], brickX: [-14, -96], brickA: [-14, -52], audFront: [-43, -52],
 };
 const EDGES = [
-  ['gate', 'gateE', 'the gate'], ['gateE', 'roadV', 'the pavement beside V Block'], ['roadV', 'vDoor', 'the arched V Block entrance'],
-  ['roadV', 'roadX', 'the pavement beside V Block'], ['roadX', 'fieldX', 'the zebra crossing by the ATM'], ['fieldX', 'svcX', 'the gap in the fence'],
-  ['gate', 'gateW', 'the gate'], ['gateW', 'svcK', 'the brick road on the left'], ['svcK', 'svcX', 'the brick road on the left'],
-  ['svcK', 'fokDoor', 'the Kwami Block car park'],
-  ['svcX', 'court', 'the brick road on the left'], ['court', 'audFront', 'the auditorium forecourt'],
-  ['svcX', 'svcN', 'the brick road beside the field'], ['svcN', 'walkTop', 'the path at the end of the field'], ['walkTop', 'audFront', 'the brick walkway across the field'],
+  ['gate', 'roadV', 'the pavement beside V Block'], ['roadV', 'vDoor', 'the arched V Block entrance'],
+  ['roadV', 'roadX', 'the pavement beside V Block'], ['roadX', 'roadXW', 'the zebra crossing by the ATM'], ['roadXW', 'fieldX', 'the gap in the fence'], ['fieldX', 'brickX', 'the gap in the fence'],
+  ['gate', 'gateW', 'the gate'], ['gateW', 'brickA', 'the brick road beside the auditorium'], ['brickA', 'brickX', 'the brick road beside the auditorium'],
+  ['brickA', 'audFront', 'the auditorium forecourt'],
 ];
-const PLACE_NODE = { GATE: 'gate', V: 'vDoor', FOK: 'fokDoor', AUD: 'audFront' };
+const PLACE_NODE = { GATE: 'gate', V: 'vDoor', AUD: 'audFront' };
+
 export function route(fromId, toId) {
   const a = PLACE_NODE[fromId], b = PLACE_NODE[toId];
   if (!a || !b) return null;
@@ -80,358 +80,176 @@ export function route(fromId, toId) {
   return { points: pts, metres: dist[b], steps };
 }
 
-// ---------- textures ----------
-function canvasTex(w, h, draw, repeat) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
-  return t;
-}
-const hex = n => '#' + n.toString(16).padStart(6, '0');
-
-// One storey, one bay of an open-corridor facade: white slotted parapet, dark corridor behind.
-function corridorBay(wall) {
-  return canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = hex(wall); g.fillRect(0, 0, w, h);
-    g.fillStyle = '#5d5a55'; g.fillRect(0, 26, w, 62);           // shaded corridor
-    g.fillStyle = '#3c4b55'; g.fillRect(18, 34, 34, 40); g.fillRect(76, 34, 34, 40); // classroom windows behind
-    g.fillStyle = '#f6f4ee'; g.fillRect(0, 70, w, 34);             // parapet
-    g.fillStyle = '#c9c4b8'; for (let x = 6; x < w; x += 16) g.fillRect(x, 78, 8, 18); // slots
-    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 104, w, 3);
-  });
-}
-function windowBay(wall, glass = '#3f5561', rows = 1) {
-  return canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = hex(wall); g.fillRect(0, 0, w, h);
-    const gh = 54 / rows;
-    for (let r = 0; r < rows; r++) {
-      g.fillStyle = '#d9ccb0'; g.fillRect(14, 28 + r * (gh + 6) - 3, 100, gh + 6);
-      g.fillStyle = glass; g.fillRect(17, 28 + r * (gh + 6), 94, gh);
-      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(17, 28 + r * (gh + 6), 94, 5);
-      g.fillStyle = hex(wall); for (let x = 17 + 31; x < 111; x += 31) g.fillRect(x, 28 + r * (gh + 6), 3, gh);
-    }
-  });
-}
-function smallWindows(wall) {
-  return canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = hex(wall); g.fillRect(0, 0, w, h);
-    g.fillStyle = '#4a5157';
-    for (const x of [22, 58, 94]) { g.fillRect(x, 50, 16, 22); }
-    g.fillStyle = '#ddd5c4'; for (const x of [22, 58, 94]) for (let y = 53; y < 72; y += 5) g.fillRect(x, y, 16, 1.5);
-  });
-}
-function glassBlocks() {
-  return canvasTex(64, 64, (g, w, h) => {
-    g.fillStyle = '#e8eef0'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#9fc0cc';
-    for (let x = 0; x < 64; x += 8) for (let y = 0; y < 64; y += 8) g.fillRect(x + 1, y + 1, 6, 6);
-  });
-}
-function bricks() {
-  return canvasTex(64, 64, (g, w, h) => {
-    g.fillStyle = '#a9805f'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < 64; y += 8) for (let x = (y / 8) % 2 ? -8 : 0; x < 64; x += 16) {
-      g.fillStyle = ['#b98f6c', '#c09a76', '#b08463'][(x + y) % 3 & 3] || '#b98f6c'; g.fillRect(x + 1, y + 1, 14, 6);
-    }
-  });
-}
-function grassTex() {
-  return canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#b5ad78'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) {
-      const v = Math.random(); g.fillStyle = v < .4 ? '#a7a56c' : v < .7 ? '#c3b884' : v < .85 ? '#94a062' : '#cfc293';
-      g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-    }
-  });
-}
-function signTex(text, { bg = '#f7f5ef', fg = '#1d3f8f', w = 1024, h = 128, font = 800 } = {}) {
-  return canvasTex(w, h, (g) => {
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let size = h * .62; g.font = `${font} ${size}px "Plus Jakarta Sans", system-ui, sans-serif`;
-    while (g.measureText(text).width > w * .92 && size > 10) { size -= 2; g.font = `${font} ${size}px "Plus Jakarta Sans", system-ui, sans-serif`; }
-    g.fillText(text, w / 2, h / 2 + 2);
-  });
-}
-
-// Box whose four sides use a facade texture repeated per bay and storey.
-function facadeBox(w, h, d, { long, short, roof = C.roof, bayW = 4, storeyH = 3.4 }) {
-  const mk = (tex, len) => {
-    const t = tex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(Math.max(1, Math.round(len / bayW)), Math.max(1, Math.round(h / storeyH)));
-    return new THREE.MeshStandardMaterial({ map: t, roughness: .9 });
+function makeMaterials(env) {
+  const S = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .85, metalness: 0, ...o });
+  const wallTex = noiseTexture([226, 192, 138], 7, 256, 5000, [6, 6]);
+  const audTex = noiseTexture([246, 232, 196], 6, 256, 5000, [6, 6]);
+  return {
+    // V Block: warm tan with lighter trim, as in DNY's reference render
+    wall: S(0xffffff, { map: wallTex, roughness: .88 }),
+    trim: S(0xf4e6c6, { roughness: .8 }),
+    trimDark: S(0xb59b74, { roughness: .9 }),
+    shade: S(0xffffff, { map: noiseTexture([206, 172, 120], 6, 256, 4000, [6, 6]), roughness: .9 }),
+    roof: S(0xb9ad9a, { roughness: .95 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x1b3f7c, roughness: .06, metalness: .35, envMapIntensity: 1.8, clearcoat: .8 }),
+    frame: S(0xf5f5f2, { roughness: .45 }),
+    sill: S(0xefe2c2),
+    dark: S(0x2a2724, { roughness: 1 }),
+    door: S(0x5b3a24, { roughness: .6 }),
+    metal: S(0xc7cbd0, { metalness: .8, roughness: .35 }),
+    mast: S(0xdfe2e6, { metalness: .6, roughness: .4 }),
+    antenna: S(0xf4f4f4, { roughness: .5 }),
+    // auditorium: lighter cream
+    audWall: S(0xffffff, { map: audTex, roughness: .85 }),
+    audTrim: S(0xfaf2dc, { roughness: .8 }),
+    audTrimDark: S(0xc9b88f),
+    // gate, fences
+    gateWhite: S(0xf6f5f0, { roughness: .7 }),
+    blue: S(0x1d3f9a, { roughness: .5, metalness: .3 }),
+    doorYellow: S(0xd9b24a, { roughness: .6 }),
+    fenceWall: S(0xf2e8cf, { roughness: .9 }),
+    fenceCap: S(0xfaf5e8, { roughness: .8 }),
+    rail: S(0x7b4a2a, { roughness: .55 }),
   };
-  const top = new THREE.MeshStandardMaterial({ color: roof, roughness: 1 });
-  // order: +x, -x, +y, -y, +z, -z
-  const mats = [mk(short, d), mk(short, d), top, top, mk(long, w), mk(long, w)];
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats);
-  m.castShadow = m.receiveShadow = true;
-  return m;
 }
-const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...extra });
 
 // ---------- scene ----------
 export function createCampus({ host, onPick, onHover }) {
   const W = () => host.clientWidth, H = () => host.clientHeight;
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const phone = () => W() <= 760;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, phone() ? 1.75 : 2));
   renderer.setSize(W(), H());
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const sky = 0xdfe7ee;
-  scene.background = new THREE.Color(sky);
-  scene.fog = new THREE.Fog(sky, 520, 1300);
-  const camera = new THREE.PerspectiveCamera(40, W() / H(), 1, 2500);
+  const camera = new THREE.PerspectiveCamera(38, W() / H(), .5, 4000);
   const controls = new OrbitControls(camera, renderer.domElement);
-  Object.assign(controls, { enableDamping: true, dampingFactor: .08, maxPolarAngle: Math.PI * .46, minDistance: 22, maxDistance: 480, screenSpacePanning: false, zoomToCursor: true });
+  Object.assign(controls, { enableDamping: true, dampingFactor: .08, maxPolarAngle: Math.PI * .485, minDistance: 12, maxDistance: 420, screenSpacePanning: false, zoomToCursor: true });
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8ad90, 1.7));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
-  sun.position.set(90, 160, 60); sun.target.position.set(-25, 0, -100); scene.add(sun.target);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -190, right: 190, top: 190, bottom: -190, near: 20, far: 520 });
-  sun.shadow.bias = -0.0004; scene.add(sun);
+  // Sky: a bright tropical gradient dome (not tone-mapped) and neutral image-based light
+  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(40), THREE.MathUtils.degToRad(-58));
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+    uniforms: { top: { value: new THREE.Color(0x1f6fd6) }, mid: { value: new THREE.Color(0x5aa3ec) }, bottom: { value: new THREE.Color(0xd6e8f6) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bottom; varying vec3 vP; void main(){ float h = max(vP.y, 0.0); vec3 c = mix(bottom, mid, smoothstep(0.0, 0.18, h)); c = mix(c, top, smoothstep(0.18, 0.7, h)); gl_FragColor = vec4(c, 1.0); }',
+  });
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(2500, 32, 16), skyMat); scene.add(skyDome);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .45;
+  scene.fog = new THREE.Fog(0xd6e8f6, 500, 1800);
 
+  const sun = new THREE.DirectionalLight(0xfff2dc, 3.1);
+  sun.position.copy(sunDir).multiplyScalar(300).add(new THREE.Vector3(-20, 0, -60));
+  sun.target.position.set(-20, 0, -60); scene.add(sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(phone() ? 2048 : 4096, phone() ? 2048 : 4096);
+  Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 50, far: 700 });
+  sun.shadow.bias = -0.00025; sun.shadow.normalBias = .04; sun.shadow.radius = 3; scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xbfdcff, 0x8c7a55, .75));
+
+  // a few soft clouds
+  const ct = cloudTexture();
+  for (const [a, el, s] of [[-40, 14, 1], [20, 10, .8], [75, 16, 1.1], [140, 12, .9], [200, 18, 1], [260, 11, .8], [310, 15, 1.2]]) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, fog: false, depthWrite: false, opacity: .95, transparent: true, toneMapped: false }));
+    const r = 1500, A = THREE.MathUtils.degToRad(a), E = THREE.MathUtils.degToRad(el);
+    sp.position.set(Math.sin(A) * Math.cos(E) * r, Math.sin(E) * r, Math.cos(A) * Math.cos(E) * r - 60);
+    sp.scale.set(520 * s, 240 * s, 1); scene.add(sp);
+  }
+
+  const M = makeMaterials();
   const add = (m, x = 0, y = 0, z = 0, parent = scene) => { m.position.set(x, y, z); parent.add(m); return m; };
-  const flat = (w, d, mat, x, z, y = 0.02, rot = 0) => {
+  const flat = (w, d, mat, x, z, y = 0.02) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
-    m.rotation.x = -Math.PI / 2; m.rotation.z = rot; m.receiveShadow = true; return add(m, x, y, z);
+    m.rotation.x = -Math.PI / 2; m.receiveShadow = true; return add(m, x, y, z);
   };
-  const box = (w, h, d, mat, x, y, z, parent) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return add(m, x, y, z, parent); };
+  const tex = (t, w, d, k) => { t.repeat.set(w / k, d / k); return t; };
 
-  // Ground
-  flat(1400, 1400, std(0xc9c3a4, { roughness: 1 }), -40, -80, 0);
-  const grassT = grassTex(); grassT.repeat.set(10, 16);
-  flat(104, 96, new THREE.MeshStandardMaterial({ map: grassT, roughness: 1 }), -62, -164, .03);   // the field
-  flat(20, 110, std(C.grassGreen, { roughness: 1 }), 24, -58, .03);                                // V Block lawn
-  flat(90, 100, std(0xb2b07a, { roughness: 1 }), -62, -58, .025);                                   // Kwami / auditorium grounds
-  // Outside the gate: public road
-  flat(1400, 10, std(0x55565a, { roughness: .95 }), -40, 12, .04);
-  flat(1400, .3, std(0xeeeeee), -40, 12, .05);
+  // ---------- ground ----------
+  flat(1600, 1600, new THREE.MeshStandardMaterial({ map: noiseTexture([122, 146, 80], 14, 256, 9000, [160, 160]), roughness: 1 }), -40, -60, 0);
+  flat(100, 92, new THREE.MeshStandardMaterial({ map: grassTexture([120, 158, 70], [10, 9]), roughness: 1 }), -60, -104, .03);   // the field
+  flat(15, 80, new THREE.MeshStandardMaterial({ map: grassTexture([96, 150, 58], [2, 9]), roughness: 1 }), 15.5, -55, .03);       // V Block lawn
 
-  // Main road: two carriageways with a median of round shrubs, white kerbs,
-  // and a pavement on the V Block side.
-  const L = 225, zc = -L / 2;
-  flat(17, L, std(C.asphalt, { roughness: .95 }), 0, zc, .05);
-  flat(2.4, L - 4, std(0xa7a873), 0, zc - 2, .07);
-  for (const x of [-1.3, 1.3, -8.6, 8.6]) box(.25, .2, L - 4, std(C.kerb), x, .1, zc - 2);
-  flat(2.3, 110, std(0xbdb6a6), 9.6, -57, .06);
-  for (const x of [-4.6, 4.6]) for (let z = -8; z > -L; z -= 6) flat(.18, 2.5, std(0xeeeeee), x, z, .06);
-  // Zebra crossing by the ATM
-  for (let i = 0; i < 9; i++) flat(1.0, 3.2, std(0xffffff), -7.4 + i * 1.85, -100, .075);
+  // ---------- the road (as seen in the walk video) ----------
+  // one carriageway with a white edge line, a concrete pavement along the V Block wall on the right,
+  // a white kerb and a grass verge with round shrubs and lamp posts on the left.
+  const L = 150, R0 = -3.75, R1 = 3.75;
+  flat(R1 - R0, L + 45, new THREE.MeshStandardMaterial({ map: tex(asphaltTexture(), R1 - R0, L + 45, 6), roughness: .92 }), 0, -L / 2 + 22, .05);
+  flat(.16, L + 45, new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .6 }), R1 - .35, -L / 2 + 22, .06);
+  flat(3.2, 100, new THREE.MeshStandardMaterial({ map: tex(noiseTexture([178, 172, 160], 16, 256, 7000), 3.2, 100, 4), roughness: .95 }), 5.35, -50, .07);
+  const K = new Builder();
+  for (let z = 40; z > -L; z -= 1) { if (z < -93 && z > -99) continue; K.box(z % 2 ? M.fenceCap : M.dark, .25, .22, 1, R0 - .12, .11, z - .5); }
+  for (let z = 0; z > -L; z -= 1) K.box(M.fenceCap, .2, .16, 1, R1 + .1, .08, z - .5);
+  scene.add(K.build());
+  // zebra crossing at the ATM
+  for (let i = 0; i < 9; i++) flat(.55, 3, new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: .6 }), R0 + .4 + i * .85, -96, .07);
+  // lamp posts on the left verge
+  const P = new Builder();
+  for (let z = -14; z > -L; z -= 32) { P.cyl(M.metal, .08, .13, 9, -6, 4.5, z, 8); P.box(M.metal, 1.6, .1, .2, -5.3, 9, z); P.box(M.frame, .6, .12, .3, -4.6, 8.92, z); }
+  // the approach road outside the gate, with the kerbed shrub island on the left seen in the video
+  scene.add(P.build());
+  flat(4, 22, new THREE.MeshStandardMaterial({ map: grassTexture([110, 150, 64], [1, 4]), roughness: 1 }), -7.5, 16, .08);
 
-  // Brick roads and walkway
-  const brickMat = (rx, ry) => { const t = bricks(); t.repeat.set(rx, ry); return new THREE.MeshStandardMaterial({ map: t, roughness: .95 }); };
-  flat(7, 200, brickMat(2, 64), -15, -102, .06);        // brick road on the left, gate to the field
-  flat(36, 12, brickMat(12, 4), -37, -112, .06);        // auditorium forecourt
-  flat(12, 34, brickMat(4, 11), -22, -88, .06);         // auditorium car park (east side)
-  flat(14, 26, brickMat(5, 9), -22, -34, .06);          // Kwami Block car park
-  flat(6, 86, brickMat(2, 28), -50, -161, .065);        // walkway across the field
-  flat(36, 5, brickMat(12, 2), -33, -201, .06);         // path at the end of the field
-  for (const x of [-53.1, -46.9]) box(.25, .2, 86, std(C.kerb), x, .1, -161);
-  // teal shade canopies in the Kwami car park
-  for (let i = 0; i < 3; i++) {
-    const cz = -26 - i * 8;
-    box(5, .2, 6, std(0x3aa6a0), -21, 2.6, cz);
-    for (const dx of [-2.2, 2.2]) box(.15, 2.6, .15, std(0xcfd3d6), -21 + dx, 1.3, cz);
-  }
+  // ---------- brick paving (seen: brick road beside the auditorium, forecourt, walkway across the field) ----------
+  const pav = (w, d, x, z, y = .06) => flat(w, d, new THREE.MeshStandardMaterial({ map: tex(paverTexture(), w, d, 4), roughness: .9 }), x, z, y);
+  pav(6.5, 96, -14, -50);
+  pav(32, 12, -32, -55);
+  pav(6, 86, -43, -104, .065);
+  const WK = new Builder();
+  for (const x of [-46.1, -39.9]) for (let z = -60; z > -146; z -= 1) WK.box((z % 2) ? M.fenceCap : M.fenceCap, .25, .2, .98, x, .1, z - .5);
+  scene.add(WK.build());
 
-  // ---------- perimeter wall with brown railings ----------
-  const wallMat = std(C.white), railMat = std(C.rail, { roughness: .7 });
-  function fence(x0, z0, x1, z1, { h = 1.1, rail = 1.0, posts = true } = {}) {
-    const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
-    const g = new THREE.Group(); g.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); g.rotation.y = -ang; scene.add(g);
-    box(len, h, .3, wallMat, 0, h / 2, 0, g);
-    if (rail) {
-      const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(.08, rail, .08), railMat, Math.floor(len / .35));
-      const m4 = new THREE.Matrix4();
-      for (let i = 0; i < bars.count; i++) { m4.makeTranslation(-len / 2 + i * .35 + .17, h + rail / 2, 0); bars.setMatrixAt(i, m4); }
-      g.add(bars);
-      box(len, .08, .1, railMat, 0, h + rail - .05, 0, g);
-    }
-    if (posts) for (let s = 0; s <= len; s += 4) box(.45, h + rail + .15, .45, wallMat, -len / 2 + s, (h + rail + .15) / 2, 0, g);
-    return g;
-  }
-  fence(-160, 0, -9.2, 0); fence(9.2, 0, 70, 0);                      // front wall, either side of the gate
-  fence(10.9, -6, 10.9, -73); fence(10.9, -79, 10.9, -104);           // V Block side of the road
-  fence(-10.6, -6, -10.6, -97); fence(-10.6, -103, -10.6, -224);       // left side, gap at the crossing
-  // Round shrubs with white kerbs along the V Block fence
-  const shrubGeo = new THREE.SphereGeometry(1, 14, 10), shrubMat = std(0x4f7536);
-  const shrubs = new THREE.InstancedMesh(shrubGeo, shrubMat, 40); shrubs.castShadow = true;
-  { const m4 = new THREE.Matrix4(); let i = 0;
-    for (let z = -9; z > -220 && i < 40; z -= 5.5) { if (Math.abs(z + 100) < 4) continue; m4.compose(new THREE.Vector3(0, .75, z), new THREE.Quaternion(), new THREE.Vector3(.9, .8, .9)); shrubs.setMatrixAt(i++, m4); }
-    shrubs.count = i; scene.add(shrubs); }
-
-  // ---------- trees ----------
-  const treeSpots = [
-    // field edges and beside the walkway
-    [-40, -135, 5], [-40, -155, 5], [-41, -178, 4.6], [-62, -140, 5.5], [-90, -150, 6], [-108, -175, 6],
-    [-25, -212, 6], [-60, -215, 5.5], [-95, -210, 6], [-110, -125, 6.5], [-88, -118, 5], [-28, -128, 5],
-    // around V Block, the ATM and the bank car park
-    [36, -100, 7], [30, -112, 6], [44, -84, 6.5], [40, -40, 6], [36, -10, 5], [18, -110, 6], [24, -118, 6],
-    // near the gate, Kwami Block and the front
-    [-24, 8.5, 0], [24, 8.5, 0], [-30, -12, 5.5], [-66, -12, 5], [-90, -30, 6], [-84, -60, 5.5], [-32, -60, 5], [-110, -8, 5],
-    [-140, -100, 7], [-150, -180, 7], [60, -60, 7], [60, -160, 8], [26, -200, 7], [-130, -40, 7],
-  ];
-  const trunkGeo = new THREE.CylinderGeometry(.35, .5, 1, 7), crownGeo = new THREE.IcosahedronGeometry(1, 1);
-  const trunks = new THREE.InstancedMesh(trunkGeo, std(C.trunk), treeSpots.length * 1);
-  const crowns = new THREE.InstancedMesh(crownGeo, std(0xffffff, { flatShading: true }), treeSpots.length * 3);
-  trunks.castShadow = crowns.castShadow = true; crowns.receiveShadow = true;
-  { const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(); let t = 0, c = 0;
-    const rnd = (i => () => (i = (i * 16807) % 2147483647) / 2147483647)(7);
-    for (const [x, z, r0] of treeSpots) {
-      const r = r0 || 4.5, th = r * .9;
-      m4.compose(new THREE.Vector3(x, th / 2, z), q, new THREE.Vector3(1, th, 1)); trunks.setMatrixAt(t++, m4);
-      for (let k = 0; k < 3; k++) {
-        const s = r * (.7 + rnd() * .35);
-        m4.compose(new THREE.Vector3(x + (rnd() - .5) * r, th + r * .55 + rnd() * r * .3, z + (rnd() - .5) * r), q, new THREE.Vector3(s, s * .7, s));
-        crowns.setMatrixAt(c++, m4);
-        crowns.setColorAt(c - 1, new THREE.Color(rnd() < .5 ? C.leaf : C.leaf2));
-      }
-    }
-    trunks.count = t; crowns.count = c; scene.add(trunks, crowns); }
-
-  // Street lights along the main road
-  const poleMat = std(0xbfc3c6, { metalness: .4, roughness: .5 });
-  for (let z = -15; z > -220; z -= 30) {
-    box(.18, 8, .18, poleMat, 0, 4, z);
-    box(3.6, .15, .35, poleMat, 0, 8, z);
-  }
+  // ---------- boundary walls with brown railings ----------
+  const F = new Builder();
+  buildFence(F, M, 7, -6, 7, -73.5); buildFence(F, M, 7, -77.5, 7, -92);            // V Block wall along the pavement (gap at the entrance)
+  buildFence(F, M, -10, -8, -10, -94); buildFence(F, M, -10, -98, -10, -146);        // left side, gap at the crossing
+  buildFence(F, M, 11, 0, 40, 0); buildFence(F, M, -19.5, 0, -60, 0);                // front wall either side of the gate
+  scene.add(F.build());
 
   // ---------- buildings ----------
-  const buildings = new Map(); // id -> { group, meshes }
-  function building(id) {
-    const g = new THREE.Group(); g.userData.bid = id; scene.add(g);
-    buildings.set(id, { group: g }); return g;
+  const buildings = new Map();
+  function building(id, obj) { obj.userData.bid = id; scene.add(obj); buildings.set(id, { group: obj }); return obj; }
+
+  const gate = buildGate(M); gate.position.set(-4.35, 0, 0); building('GATE', gate);
+  const v = buildVBlock(M); v.position.set(10.5, 0, -45); v.rotation.y = -Math.PI / 2; building('V', v);
+  const aud = buildAuditorium({ ...M, frame: M.frame }); aud.position.set(-43, 0, -45); aud.rotation.y = Math.PI; building('AUD', aud);
+
+  // ATM pylon (Zenith / GCB) by the north end of V Block, as in the photos
+  {
+    const A = new Builder();
+    A.box(new THREE.MeshStandardMaterial({ color: 0x8c1d22, roughness: .5 }), .35, 6, .35, 8.6, 3, -96);
+    A.box(new THREE.MeshStandardMaterial({ color: 0xd8231d, roughness: .5 }), 1.4, 1.5, .25, 8.6, 5.7, -96);
+    A.box(new THREE.MeshStandardMaterial({ color: 0xf0b21a, roughness: .5 }), 1.2, 2.2, .25, 10, 4.2, -96.3);
+    A.box(M.metal, .15, 5.4, .15, 10, 2.7, -96.3);
+    scene.add(A.build());
   }
 
-  // Main gate: twin arches over the road, sign band, gatehouses, flagpoles.
-  {
-    const g = building('GATE');
-    const white = std(C.white);
-    for (const x of [-8.7, 0, 8.7]) box(1.1, 6.2, 1.4, white, x, 3.1, 0, g);
-    for (const cx of [-4.25, 4.25]) {
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(4.25, .45, 8, 32, Math.PI), white);
-      arch.scale.set(1, .42, 1); arch.position.set(cx, 6.2, 0); arch.castShadow = true; g.add(arch);
-    }
-    const band = new THREE.Mesh(new THREE.BoxGeometry(19, 1.3, .5), [white, white, white, white, new THREE.MeshStandardMaterial({ map: signTex('HO TECHNICAL UNIVERSITY') }), new THREE.MeshStandardMaterial({ map: signTex('HO TECHNICAL UNIVERSITY') })]);
-    band.position.set(0, 5.6, .9); band.castShadow = true; g.add(band);
-    for (const x of [-12.6, 12.6]) {
-      box(5, 3.2, 5, std(C.white), x, 1.6, -3, g);
-      box(5.8, .3, 5.8, std(0xd9d4c8), x, 3.35, -3, g);
-    }
-    for (const x of [-18, -19.5, 18]) box(.12, 10, .12, poleMat, x, 5, -3, g);
-  }
+  // ---------- trees, palms, shrubs and flowers (where the photos show them) ----------
+  const shrubs = [];
+  for (let z = 30; z > -L; z -= 5.5) if (Math.abs(z + 96) > 4 && Math.abs(z) > 4) shrubs.push([-5.8, z, .9]);
+  for (let z = -10; z > -92; z -= 6) if (Math.abs(z + 75.5) > 4) shrubs.push([8.6, z, .75]);
+  for (const x of [-26, -32, -54, -60]) shrubs.push([x, -51, .8]);
+  addNature(scene, {
+    trees: [[26, -98, 1.2], [20, -104, 1], [30, -10, 1.1], [32, -40, 1], [-75, -20, 1.2], [-70, -60, 1.1], [-25, -125, 1.2], [-60, -150, 1.3], [-95, -110, 1.3], [-20, -150, 1.1], [-85, -150, 1.2], [-105, -75, 1.2], [36, -75, 1.1], [-35, 12, 1], [-60, 15, 1.1], [30, 15, 1.1]],
+    palms: [[-29, -52, 1], [-58, -51, .9], [13.5, -22, .9], [13.5, -60, .95], [-16, -20, .85]],
+    shrubs,
+    flowers: [[8.4, -30], [8.4, -55], [-29, -51], [-57, -51]],
+  });
 
-  // Asogli Complex (V Block): long slab, ground + 3 floors with open corridors,
-  // stair tower with stepped top and lettering, short wing with arched balconies, mast on the roof.
-  {
-    const g = building('V');
-    const SH = 3.5, HGT = SH * 4 + .8;
-    const slab = facadeBox(13, HGT, 54, { long: smallWindows(C.vWall), short: corridorBay(C.vWall), bayW: 4.5, storeyH: SH });
-    // long axis runs north-south, so the corridor facades face east and west (+x/-x)
-    slab.position.set(24, HGT / 2, -45); g.add(slab);
-    // ground floor shaded base
-    box(13.2, .8, 54.2, std(C.vShade), 24, .4, -45, g);
-    // tower facing the road
-    const towerTex = canvasTex(128, 128, (c, w, h) => { c.fillStyle = hex(C.vWall); c.fillRect(0, 0, w, h); c.fillStyle = '#3e4b54'; c.fillRect(40, 30, 48, 62); c.fillStyle = hex(C.vWall); c.fillRect(62, 30, 4, 62); });
-    towerTex.wrapS = towerTex.wrapT = THREE.RepeatWrapping; towerTex.repeat.set(1, 4);
-    const tMat = new THREE.MeshStandardMaterial({ map: towerTex, roughness: .9 });
-    box(7, HGT + 2.2, 7, tMat, 17, (HGT + 2.2) / 2, -76, g);
-    box(5, 1.2, 5, std(C.vWall), 17, HGT + 2.8, -76, g);
-    box(3, 1, 3, std(C.vWall), 17, HGT + 3.9, -76, g);
-    const letters = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), new THREE.MeshStandardMaterial({ map: signTex('V  ASOGLI COMPLEX', { bg: hex(C.vWall), fg: '#4a4036', w: 512, h: 128 }) }));
-    letters.position.set(13.48, 5.2, -76); letters.rotation.y = -Math.PI / 2; g.add(letters);
-    // arched entrance at the foot of the tower
-    box(.3, 2.4, 2.6, std(0x2f2c29), 13.4, 1.2, -76, g);
-    // north wing with arched balconies
-    const archBay = canvasTex(128, 128, (c, w, h) => {
-      c.fillStyle = hex(C.vWall); c.fillRect(0, 0, w, h);
-      c.fillStyle = '#4b4843'; c.beginPath(); c.moveTo(24, 96); c.lineTo(24, 52); c.arc(64, 52, 40, Math.PI, 0); c.lineTo(104, 96); c.fill();
-      c.fillStyle = '#f2efe8'; c.fillRect(24, 80, 80, 16);
-    });
-    const wing = facadeBox(12, HGT - .4, 13, { long: archBay, short: archBay, bayW: 4.4, storeyH: SH });
-    wing.position.set(24, (HGT - .4) / 2, -85); g.add(wing);
-    // rooftop mast and dish
-    const mast = new THREE.Group(); mast.position.set(26.5, HGT, -86); g.add(mast);
-    const mastMat = std(0xd8dadc, { metalness: .5, roughness: .4 }), red = std(0xc23a33);
-    for (let i = 0; i < 6; i++) box(.5, 2.2, .5, i % 2 ? red : mastMat, 0, 1.1 + i * 2.2, 0, mast);
-    box(1.6, .6, .6, mastMat, 0, 10, 0, mast); box(.6, 1.2, .6, mastMat, .7, 8, .5, mast);
-    const dish = new THREE.Mesh(new THREE.CylinderGeometry(1.4, .2, .5, 16), mastMat); dish.rotation.z = Math.PI / 2.4; dish.position.set(-2.4, 1.6, 2); mast.add(dish);
-    box(.06, 7, .06, mastMat, 18.7, HGT + 5 + 3.5, -76, g); // thin antenna on the tower
+  // ---------- ambient occlusion (desktop only, phones render directly) ----------
+  let composer = null, aoPass = null;
+  if (!phone() && !new URLSearchParams(location.search).has('noao')) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    aoPass = new GTAOPass(scene, camera, W(), H());
+    aoPass.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 2, scale: 1.1, samples: 16 });
+    aoPass.blendIntensity = .85;
+    composer.addPass(aoPass);
+    composer.addPass(new OutputPass());
   }
-
-  // Bank and ATM pylon (Zenith / GCB sign) by the north end of V Block
-  {
-    const pylon = new THREE.Group(); pylon.position.set(14, 0, -98); scene.add(pylon);
-    box(.4, 6, .4, std(0x9a1f22), 0, 3, 0, pylon);
-    box(1.4, 1.6, .3, std(0xd9231d), 0, 5.6, 0, pylon);
-    box(1.4, 1.2, .3, std(0xf0b21a), 0, 4.2, 0, pylon);
-    box(10, 3.6, 8, std(0xe8e3d6), 26, 1.8, -108);
-    box(10.6, .4, 8.6, std(0xbfa98c), 26, 3.8, -108);
-  }
-
-  // G. M. Afeti Auditorium: four storeys under a big gabled roof, pediment and
-  // balcony over the entrance, rounded glass-block towers at the corners and on the east side.
-  {
-    const g = building('AUD');
-    const SH = 3.7, HGT = SH * 4, X = -50, Z = -88, WID = 40, DEP = 34;
-    const front = windowBay(C.cream, '#4b5a60', 1);
-    const body = facadeBox(WID, HGT, DEP, { long: front, short: windowBay(C.cream, '#4b5a60', 1), bayW: 5, storeyH: SH });
-    body.position.set(X, HGT / 2, Z); g.add(body);
-    // gabled roof, ridge running north-south so the gable faces the field
-    const shape = new THREE.Shape(); shape.moveTo(-WID / 2 - 1, 0); shape.lineTo(0, 9); shape.lineTo(WID / 2 + 1, 0); shape.lineTo(-WID / 2 - 1, 0);
-    const roofGeo = new THREE.ExtrudeGeometry(shape, { depth: DEP + 2, bevelEnabled: false });
-    const roof = new THREE.Mesh(roofGeo, [std(C.cream), std(0xd9d1bf)]);
-    roof.position.set(X, HGT, Z - DEP / 2 - 1); roof.castShadow = true; g.add(roof);
-    // vents in the gable
-    for (const dx of [-9, 0, 9]) box(5, 1.2, .3, std(0x55524c), X + dx, HGT + 2.2, Z - DEP / 2 - 1.1, g);
-    // rounded glass-block towers
-    const gb = glassBlocks(); gb.wrapS = gb.wrapT = THREE.RepeatWrapping; gb.repeat.set(6, 8);
-    const gbMat = new THREE.MeshStandardMaterial({ map: gb, roughness: .4, metalness: .05 });
-    const tower = (x, z, r, h) => {
-      const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 28), gbMat); t.position.set(x, h / 2, z); t.castShadow = true; g.add(t);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(r + .25, r + .25, .8, 28), std(C.cream)); cap.position.set(x, h + .4, z); g.add(cap);
-    };
-    tower(X - WID / 2 + 1, Z - DEP / 2 + 1, 3.2, HGT + 2);
-    tower(X + WID / 2 - 1, Z - DEP / 2 + 1, 3.2, HGT + 2);
-    tower(X + WID / 2 + 1.2, Z - 8, 3.4, HGT + 1.5);
-    tower(X + WID / 2 + 1.2, Z + 9, 3.4, HGT + 1.5);
-    // entrance portico with balcony and pediment
-    const fz = Z - DEP / 2;
-    box(14, .5, 6, std(C.cream), X, SH * 1.15, fz - 3, g);                  // balcony slab
-    box(14, 1.1, .25, std(0xf7f4ec), X, SH * 1.15 + .8, fz - 5.9, g);       // balcony parapet
-    for (const dx of [-6.5, -2.2, 2.2, 6.5]) box(.6, SH * 1.15, .6, std(C.cream), X + dx, SH * 1.15 / 2, fz - 5.6, g);
-    const ped = new THREE.Shape(); ped.moveTo(-7.5, 0); ped.lineTo(0, 3.6); ped.lineTo(7.5, 0); ped.lineTo(-7.5, 0);
-    const pedM = new THREE.Mesh(new THREE.ExtrudeGeometry(ped, { depth: 1.2, bevelEnabled: false }), std(C.cream));
-    pedM.position.set(X, SH * 2.05, fz - 1.4); pedM.castShadow = true; g.add(pedM);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.6), new THREE.MeshStandardMaterial({ map: signTex('G. M. AFETI AUDITORIUM', { bg: hex(C.cream), fg: '#1d3f8f', w: 768, h: 160 }) }));
-    sign.position.set(X, SH * 2.05 + 1.1, fz - 1.45); sign.rotation.y = Math.PI; g.add(sign);
-    // dark entrance doors
-    box(10, 3, .2, std(0x2e3438), X, 1.5, fz - .1, g);
-    // HTU crest sign out front
-    const crest = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .15, 24), std(0xf7f5ef)); crest.rotation.x = Math.PI / 2; crest.position.set(X - 10, 1.4, fz - 9); g.add(crest);
-  }
-
-  // F. O. Kwami Block (main administration), seen from the gatehouse: cream, three storeys,
-  // patterned balcony rails. Rough massing only for now.
-  {
-    const g = building('FOK');
-    const lattice = canvasTex(128, 128, (c, w, h) => {
-      c.fillStyle = '#efe3b8'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#4c5a60'; c.fillRect(14, 16, 100, 50);
-      c.fillStyle = '#f4efe2'; c.fillRect(0, 70, w, 30);
-      c.strokeStyle = '#b9a77a'; c.lineWidth = 3; for (let x = 0; x < w; x += 16) { c.beginPath(); c.moveTo(x, 72); c.lineTo(x + 16, 98); c.moveTo(x + 16, 72); c.lineTo(x, 98); c.stroke(); }
-    });
-    const k = facadeBox(30, 11.4, 24, { long: lattice, short: windowBay(0xefe3b8), bayW: 4, storeyH: 3.8 });
-    k.position.set(-43, 5.7, -34); g.add(k);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshStandardMaterial({ map: signTex('KWAMI BLOCK', { bg: '#efe3b8', fg: '#5a3b16', w: 512, h: 96 }) }));
-    sign.position.set(-27.9, 2.4, -34); sign.rotation.y = Math.PI / 2; g.add(sign);
-  }
+  const render = () => composer ? composer.render() : renderer.render(scene, camera);
 
   // ---------- labels (HTML, projected each frame) ----------
   const labelLayer = document.createElement('div'); labelLayer.className = 'scene-labels'; host.appendChild(labelLayer);
@@ -518,7 +336,7 @@ export function createCampus({ host, onPick, onHover }) {
     tween = { t0, p0, t1, p1, start: performance.now(), ms };
   }
   function stopTween() { tween = null; orbit = false; }
-  function overview(ms) { flyTo(new THREE.Vector3(-22, 0, -100), 260, 140, 42, ms); }
+  function overview(ms) { flyTo(new THREE.Vector3(-14, 0, -50), 175, 140, 30, ms); }
   function focus(id) {
     const p = PLACES[id]; if (!p) return;
     flyTo(new THREE.Vector3(p.pos[0], p.h * .4, p.pos[1]), p.view.dist, p.view.az, p.view.el);
@@ -551,7 +369,7 @@ export function createCampus({ host, onPick, onHover }) {
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0, 20);
     controls.update();
     if (walker && walkerCurve) walker.position.copy(walkerCurve.getPointAt((now / 5200) % 1)).setY(1.4);
-    renderer.render(scene, camera);
+    render();
     const w = W(), h = H(), dist = camera.position.distanceTo(controls.target);
     for (const [id, l] of labels) {
       tmp.copy(l.v).project(camera);
@@ -566,18 +384,19 @@ export function createCampus({ host, onPick, onHover }) {
   const onResize = () => {
     const w = W(), h = H(); camera.aspect = w / h;
     if (w > 760) camera.setViewOffset(w, h, -212, 0, w, h); else camera.setViewOffset(w, h, 0, Math.round(h * .14), w, h);
-    camera.updateProjectionMatrix(); renderer.setSize(w, h);
+    camera.updateProjectionMatrix(); renderer.setSize(w, h); composer?.setSize(w, h);
   };
   onResize();
   addEventListener('resize', onResize);
   renderer.domElement.addEventListener('wheel', stopTween, { passive: true });
 
   // start far out, then fly in
-  camera.position.copy(new THREE.Vector3(-22, 0, -100).add(offsetFor(560, 110, 55)));
-  controls.target.set(-22, 0, -100);
+  camera.position.copy(new THREE.Vector3(-14, 0, -50).add(offsetFor(480, 110, 50)));
+  controls.target.set(-14, 0, -50);
 
   return {
-    addLabel, focus, overview, select, showRoute, clearRoute, setTopDown,
+    addLabel, focus, overview,
+    look(x, y, z, d, az, el) { flyTo(new THREE.Vector3(x, y, z), d, az, el, 0); }, select, showRoute, clearRoute, setTopDown,
     pause(p) { paused = p; },
     stop: stopTween,
     get selected() { return selected; },
