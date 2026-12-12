@@ -1,0 +1,56 @@
+# HTU Campus Map
+
+An interactive campus map for **Ho Technical University** (Ho, Ghana). Students, especially Level 100s, can type a room such as `V21` and the map flies to the building in a tilted 3D "drone" view, shows which floor the room is on with a floor plan, and gives walking directions from where they are standing.
+
+## Features
+
+- Satellite view of campus (Esri World Imagery) with a street-map toggle.
+- Every building outlined in 3D (outlines from OpenStreetMap), named and clickable.
+- Search by room (`V21`, `v 21`, `V block V21`) or building (`library`, `Nunya`).
+- Building panel: floors, rooms per floor, schematic or real floor plan, highlighted target room.
+- Walking directions from the student's GPS location (free OSM foot routing), with Google Maps as a fallback.
+- Shareable links: `?room=V21` or `?b=V`. The school portal can link straight to a room this way.
+- Works on phones, no install, no accounts, no paid services.
+
+## How the data works
+
+| File | What it holds |
+|---|---|
+| `data/campus.json` | Campus settings and the list of buildings (name, code, category, floors, location) |
+| `data/rooms.csv` | One row per room: building, room number, floor, name, type |
+| `data/osm-snapshot.json` | Optional saved copy of OpenStreetMap building outlines (otherwise loaded live) |
+| `img/buildings/`, `img/plans/` | Building photos and real floor-plan images |
+
+A building's location can be given as:
+
+```json
+"osm_id": 123456789                                         // use the OpenStreetMap outline
+"location": { "type": "polygon", "coordinates": [[lng,lat], ...] }
+"location": { "type": "box", "center": [lng,lat], "width_m": 40, "depth_m": 15, "rotation": 10 }
+"location": { "type": "point", "coordinates": [lng,lat] }
+```
+
+Add `"plans": { "0": "img/plans/V-0.jpg" }` to show a real floor plan for a floor instead of the schematic one.
+
+Collecting the data on campus: see [docs/DATA-GUIDE.md](docs/DATA-GUIDE.md).
+
+Add `?dev` to the URL to see the coordinates of any point you tap.
+
+## Run locally
+
+It's a static site. Any web server works:
+
+```bash
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+## Tech
+
+Plain HTML, CSS and JavaScript (ES modules), [MapLibre GL JS](https://maplibre.org/) 6 (vendored in `vendor/`, BSD-3 licence). No build step. Hosted free on Vercel.
+
+## Credits
+
+Imagery © Esri, Maxar, Earthstar Geographics. Map data © OpenStreetMap contributors. Routing by routing.openstreetmap.de (FOSSGIS).
+
+Built by DNY for a semester project at Ho Technical University.

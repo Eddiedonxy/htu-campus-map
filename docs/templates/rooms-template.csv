@@ -1,0 +1,3 @@
+building_id,room,floor,name,type,capacity,note
+V,V01,0,Lecture room,classroom,80,Example row: replace with real data
+V,V21,2,Lecture room,classroom,120,Second floor next to the stairs

@@ -1,0 +1,17 @@
+building_id,room,floor,name,type,capacity,note
+V,V01,0,Lecture room,classroom,,sample
+V,V02,0,Lecture room,classroom,,sample
+V,V03,0,Washrooms,toilet,,sample
+V,V04,0,Lecture room,classroom,,sample
+V,V11,1,Lecture room,classroom,,sample
+V,V12,1,Lecture room,classroom,,sample
+V,V13,1,Computer lab,lab,,sample
+V,V14,1,Lecture room,classroom,,sample
+V,V15,1,Lecture room,classroom,,sample
+V,V16,1,Staff office,office,,sample
+V,V21,2,Lecture room,classroom,,sample
+V,V22,2,Lecture room,classroom,,sample
+V,V23,2,Lecture room,classroom,,sample
+V,V24,2,Seminar room,classroom,,sample
+V,V25,2,Lecture room,classroom,,sample
+V,V26,2,Washrooms,toilet,,sample

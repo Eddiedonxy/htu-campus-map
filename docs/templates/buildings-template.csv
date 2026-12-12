@@ -1,0 +1,2 @@
+id,name,aliases,category,floors,map_id,lat,lng,entrance_lat,entrance_lng,photo,description
+V,V Block,V building,lecture,3,osm 123456789,,,6.589280,0.467150,V-front.jpg,Example row: replace with real data

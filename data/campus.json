@@ -1,0 +1,102 @@
+{
+  "campus": {
+    "name": "Ho Technical University",
+    "short": "HTU",
+    "city": "Ho, Volta Region, Ghana",
+    "center": [0.4679, 6.5898],
+    "zoom": 16.4,
+    "osm_campus_way": 267256450
+  },
+  "buildings": [
+    {
+      "id": "LIB",
+      "name": "Nunya Library",
+      "aliases": ["library", "nunya"],
+      "category": "library",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from public sources. Location still to be mapped."
+    },
+    {
+      "id": "AUD",
+      "name": "G. M. Afeti Auditorium",
+      "aliases": ["auditorium", "afeti", "gm afeti"],
+      "category": "hall",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from public sources. Location still to be mapped."
+    },
+    {
+      "id": "OCT",
+      "name": "Octagon",
+      "aliases": ["octagon", "it department", "computer science"],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Houses the Information Technology department (public sources). Location still to be mapped."
+    },
+    {
+      "id": "AGE",
+      "name": "Agricultural Engineering Department",
+      "aliases": ["agric engineering", "agricultural engineering"],
+      "category": "department",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Name from public sources. Location still to be mapped."
+    },
+    {
+      "id": "VDZ",
+      "name": "Vodzi Hall",
+      "aliases": ["vodzi"],
+      "category": "hostel",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Hall of residence (OpenStreetMap). Location still to be confirmed."
+    },
+    {
+      "id": "ACO",
+      "name": "Acolatse Hall",
+      "aliases": ["acolatse"],
+      "category": "hostel",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Hall of residence (OpenStreetMap). Location still to be confirmed."
+    },
+    {
+      "id": "SRC",
+      "name": "SRC JCR",
+      "aliases": ["src", "jcr", "students representative council"],
+      "category": "student",
+      "floors": null,
+      "osm_id": null,
+      "location": null,
+      "verified": false,
+      "note": "Event venue (OpenStreetMap). Location still to be confirmed."
+    },
+    {
+      "id": "V",
+      "name": "V Block (sample)",
+      "aliases": ["v block", "v building"],
+      "category": "lecture",
+      "floors": 3,
+      "osm_id": null,
+      "location": { "type": "box", "center": [0.4672, 6.5893], "width_m": 46, "depth_m": 16, "rotation": 15 },
+      "entrance": null,
+      "verified": false,
+      "sample": true,
+      "note": "SAMPLE building to show how room search works. Its position and rooms are made up. Replace it with the real V Block after the campus walk."
+    }
+  ]
+}
