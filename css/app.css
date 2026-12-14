@@ -183,3 +183,15 @@ body.x-open .fab-col{display:none}
 .inside-cta{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0;padding:12px 14px;border:0;border-radius:16px;background:#2b2621;color:#fff;text-align:left;cursor:pointer;font:inherit}
 .inside-cta svg{width:30px;height:30px;flex:none;fill:none;stroke:#f3b61f;stroke-width:2;stroke-linejoin:round}
 .inside-cta span{display:flex;flex-direction:column;font-weight:700;font-size:15.5px}.inside-cta small{font-weight:500;opacity:.8;font-size:12.5px;margin-top:2px}
+
+/* room finder labels */
+.x-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.x-lbl{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:58px;padding:6px 11px 5px;border:0;border-radius:12px;background:rgba(255,255,255,.95);color:#1d1a1f;box-shadow:0 4px 14px rgba(40,30,20,.18),0 0 0 1px rgba(0,0,0,.05);cursor:pointer;font:inherit;transition:background .2s,color .2s,box-shadow .2s;will-change:transform}
+.x-lbl b{font-size:17px;font-weight:800;letter-spacing:.2px;line-height:1.05}
+.x-lbl span{font-size:10.5px;font-weight:600;color:#6b6460;white-space:nowrap}
+.x-lbl:hover{box-shadow:0 6px 18px rgba(40,30,20,.26),0 0 0 2px #f3b61f}
+.x-lbl.on{background:#f3b61f;color:#2b1e00;box-shadow:0 6px 20px rgba(120,80,0,.35)}
+.x-lbl.on span{color:#5a4300}
+.x-note{position:absolute;left:0;top:0;font-size:11.5px;font-weight:700;letter-spacing:.3px;color:rgba(70,62,54,.78);text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+.x-note.in{color:#6d1a2a}
+@media (max-width:760px){.x-lbl{min-width:52px;padding:6px 9px 5px}.x-lbl b{font-size:16px}.x-lbl span{font-size:9.5px}}

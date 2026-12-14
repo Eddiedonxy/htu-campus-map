@@ -26,13 +26,13 @@ function canvasTex(w, h, draw, repeat = [1, 1]) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.anisotropy = 8; return t;
 }
 // cream-yellow paint with dirt blotches and scuffs at the bottom
-const wallTex = () => canvasTex(512, 512, (g, w, h) => {
+export const wallTex = () => canvasTex(512, 512, (g, w, h) => {
   g.fillStyle = '#dcc684'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 70; i++) { const r = 10 + rnd() * 60; const gr = g.createRadialGradient(rnd() * w, rnd() * h, 0, rnd() * w, rnd() * h, r); gr.addColorStop(0, `rgba(120,96,50,${.05 + rnd() * .08})`); gr.addColorStop(1, 'rgba(120,96,50,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
   for (let i = 0; i < 4000; i++) { const l = (rnd() - .5) * 26; g.fillStyle = `rgba(${220 + l | 0},${198 + l | 0},${132 + l | 0},.6)`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2); }
 }, [.5, .5]);
 // speckled terrazzo in large tiles
-const terrazzoTex = () => canvasTex(512, 512, (g, w, h) => {
+export const terrazzoTex = () => canvasTex(512, 512, (g, w, h) => {
   g.fillStyle = '#b9b2a4'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 26000; i++) { const v = rnd(); g.fillStyle = v < .5 ? `rgba(90,86,80,${.3 + rnd() * .4})` : v < .8 ? `rgba(235,230,220,${.5 + rnd() * .4})` : `rgba(150,110,80,${.3 + rnd() * .3})`; const s = 1 + rnd() * 2.4; g.fillRect(rnd() * w, rnd() * h, s, s); }
   g.strokeStyle = 'rgba(80,76,70,.45)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
