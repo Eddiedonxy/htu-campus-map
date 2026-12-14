@@ -16,6 +16,7 @@ import { addNature, grassTexture, paverTexture, asphaltTexture, noiseTexture, cl
 import { Builder, weather } from './models/kit.js';
 import { createSatelliteGround } from './satellite.js';
 import { addSurroundings } from './surroundings.js';
+import { createCutaway } from './cutaway.js';
 import { EffectComposer } from '../vendor/three/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/three/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/three/jsm/postprocessing/GTAOPass.js';
@@ -350,7 +351,7 @@ export function createCampus({ host, onPick, onHover }) {
     let o = h.object; while (o && !o.userData.bid) o = o.parent;
     return o?.userData.bid || null;
   }
-  let hovered = null, selected = null;
+  let hovered = null, selected = null, cut = null;
   const tint = (id, on) => {
     const b = buildings.get(id); if (!b) return;
     b.group.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) { if (m.emissive) { m.emissive.setHex(on === 'sel' ? 0x3a2a00 : on ? 0x1c1c1c : 0x000000); } } });
@@ -363,6 +364,7 @@ export function createCampus({ host, onPick, onHover }) {
   renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; stopTween(); if (e.pointerType !== 'mouse') onHover?.(null); });
   renderer.domElement.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+    if (cut) { const r = renderer.domElement.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); const room = cut.pick(ray); if (room) { cut.select(room); cut.onPick?.(room); return; } }
     const id = hit(e); if (id) onPick?.(id);
   });
   renderer.domElement.addEventListener('pointermove', e => {
@@ -418,7 +420,7 @@ export function createCampus({ host, onPick, onHover }) {
     const p = PLACES[id]; if (!p) return;
     flyTo(new THREE.Vector3(p.pos[0], p.h * .4, p.pos[1]), p.view.dist, p.view.az, p.view.el);
     selected = id; refreshTint(); for (const [k, l] of labels) l.el.classList.toggle('sel', k === id);
-    setTimeout(() => { if (selected === id && !tween) orbit = !reduceMotion; }, reduceMotion ? 0 : 1900);
+    setTimeout(() => { if (selected === id && !tween && !cut) orbit = !reduceMotion; }, reduceMotion ? 0 : 1900);
   }
   function select(id) { selected = id; refreshTint(); for (const [k, l] of labels) l.el.classList.toggle('sel', k === id); }
   function setTopDown(on) {
@@ -482,5 +484,15 @@ export function createCampus({ host, onPick, onHover }) {
       camera.position.set(...eye); controls.target.set(...at); camera.lookAt(...at);
     },
     get selected() { return selected; },
+    // classes shown inside the real building (only blocks whose layout we know)
+    canCut: id => id === 'V',
+    cutaway(id, { building, floorName, onPick: pick }) {
+      cut?.dispose(); orbit = false;
+      cut = createCutaway({ scene, camera, host, building, model: buildings.get(id).group, flyTo, floorName, onPick: pick });
+      cut.onPick = pick; const c = cut, d = c.dispose;
+      labelLayer.style.display = 'none';
+      c.dispose = () => { d(); if (cut === c) { cut = null; labelLayer.style.display = ''; } };
+      return c;
+    },
   };
 }

@@ -108,14 +108,22 @@ let xp = null;
 async function openExplorer(b, room) {
   if (xp?.building === b) return;
   stopOrbit();
-  const el = $('#explorer'); el.hidden = false; document.body.classList.add('x-open'); setTimeout(() => xp && scene.pause(true), 500);
-  const { createExplorer } = await import('./explorer.js');
-  if (state.building !== b) { el.hidden = true; document.body.classList.remove('x-open'); return; }
-  const ctl = createExplorer({
-    host: $('#xCanvas'), building: b, floorName,
-    onPick: r => { state.room = r; state.floor = r.floor; setURL(); renderBuilding(); markFloor(r.floor); hideHint(); },
-    onHover: (r, x, y) => tip(r ? `<b>${esc(r.code)}</b> · ${esc(floorName(r.floor))} · ${esc(r.name || r.type)}` : null, x, y),
-  });
+  const el = $('#explorer'); el.hidden = false; document.body.classList.add('x-open');
+  const onPick = r => { state.room = r; state.floor = r.floor; setURL(); renderBuilding(); markFloor(r.floor); hideHint(); };
+  // blocks we know the layout of open up in place, on the real 3D model; others use the floor plan
+  const inPlace = scene.canCut?.(b.id);
+  el.classList.toggle('inplace', !!inPlace);
+  let ctl;
+  if (inPlace) ctl = scene.cutaway(b.id, { building: b, floorName, onPick });
+  else {
+    setTimeout(() => xp && scene.pause(true), 500);
+    const { createExplorer } = await import('./explorer.js');
+    if (state.building !== b) { el.hidden = true; document.body.classList.remove('x-open'); return; }
+    ctl = createExplorer({
+      host: $('#xCanvas'), building: b, floorName, onPick,
+      onHover: (r, x, y) => tip(r ? `<b>${esc(r.code)}</b> · ${esc(floorName(r.floor))} · ${esc(r.name || r.type)}` : null, x, y),
+    });
+  }
   xp = { building: b, ctl }; renderBuilding();
   const fl = $('#xFloors');
   // one floor at a time: a tab per floor, no stacked "all floors" view
