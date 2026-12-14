@@ -14,6 +14,7 @@ import { buildVBlock } from './models/vblock.js';
 import { buildAuditorium, buildGate, buildFence, buildFlagpoles } from './models/buildings.js';
 import { addNature, grassTexture, paverTexture, asphaltTexture, noiseTexture, cloudTexture } from './models/nature.js';
 import { Builder, weather } from './models/kit.js';
+import { createSatelliteGround } from './satellite.js';
 import { EffectComposer } from '../vendor/three/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/three/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/three/jsm/postprocessing/GTAOPass.js';
@@ -205,9 +206,19 @@ export function createCampus({ host, onPick, onHover }) {
   const tex = (t, w, d, k) => { t.repeat.set(w / k, d / k); return t; };
 
   // ---------- ground ----------
-  flat(1600, 1600, new THREE.MeshStandardMaterial({ map: noiseTexture([122, 146, 80], 14, 256, 9000, [160, 160]), roughness: 1 }), -40, -60, 0);
-  flat(100, 92, new THREE.MeshStandardMaterial({ map: grassTexture([124, 154, 74], [5, 4.5]), roughness: 1 }), -60, -124, .03);   // the field
+  const baseGround = flat(1600, 1600, new THREE.MeshStandardMaterial({ map: noiseTexture([122, 146, 80], 14, 256, 9000, [160, 160]), roughness: 1 }), -40, -60, -.3);
+  const field = flat(100, 92, new THREE.MeshStandardMaterial({ map: grassTexture([124, 154, 74], [5, 4.5]), roughness: 1 }), -60, -124, .03);   // the field
   flat(15, 80, new THREE.MeshStandardMaterial({ map: grassTexture([96, 150, 58], [2, 9]), roughness: 1 }), 15.5, -55, .03);       // V Block lawn
+  // real satellite imagery under everything we haven't modelled from the photos; the drawn
+  // ground stays underneath as a fallback when the imagery can't load (offline, blocked)
+  if (!new URLSearchParams(location.search).has('nosat')) {
+    const credit = document.createElement('div'); credit.className = 'sat-credit'; host.appendChild(credit);
+    createSatelliteGround(scene, {
+      anisotropy: renderer.capabilities.getMaxAnisotropy(),
+      onCredit: t => credit.textContent = t,
+      onReady: share => { if (share > .5) { baseGround.visible = false; field.visible = false; } },
+    });
+  }
 
   // ---------- the road (IMG_3842/3844, seen from V Block's top corridor) ----------
   // Two lanes, one through each arch of the gate, split by a narrow kerbed median with round

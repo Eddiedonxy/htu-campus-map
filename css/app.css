@@ -209,3 +209,6 @@ body.x-open .fab-col{display:none}
   .way li{font-size:13.5px}
 }
 .gfab{color:var(--ink);text-decoration:none}
+
+.sat-credit{position:absolute;z-index:1;left:8px;bottom:4px;font-size:9.5px;color:rgba(255,255,255,.85);text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none}
+@media(max-width:760px){.sat-credit{bottom:auto;top:calc(64px + var(--sat));left:auto;right:64px}}
