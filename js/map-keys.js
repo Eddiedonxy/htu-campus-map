@@ -4,6 +4,6 @@
 // in the provider's dashboard.
 export const KEYS = {
   esri: '',      // ArcGIS Location Platform (free tier, no card): basemap tiles
-  maptiler: '',  // MapTiler Cloud free plan: backup satellite imagery
+  maptiler: '07aFvixqUiZ05t8oCIvX',  // MapTiler Cloud free plan: first choice for imagery (locked to htu-campus-map.vercel.app)
   ors: '',       // openrouteservice free plan: walking directions drawn on the map
 };

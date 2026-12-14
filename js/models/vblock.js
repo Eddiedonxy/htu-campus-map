@@ -117,7 +117,8 @@ export function buildVBlock(M) {
   };
 
   // ---------- main slab: x -27 .. 18.5, 7 bays ----------
-  const SL0 = -27, BAYS = 7, BW = 6.5, SL1 = SL0 + BAYS * BW;
+  // 3 bays: the satellite imagery (2026-12-14) shows the whole block is ~45 m along the road
+  const SL0 = -27, BAYS = 3, BW = 6.5, SL1 = SL0 + BAYS * BW;
   B.push(SL0, 0, 0); corridorFacade(SL1 - SL0, BAYS, ['rail', 'wall', 'grille', 'louvre', 'rail', 'louvre', 'rail']); B.pop();
   B.box(M.wall, SL1 - SL0, H, DEPTH - CORR - .5, (SL0 + SL1) / 2, H / 2, -CORR - .25 - (DEPTH - CORR - .5) / 2);
   beamStubs(SL0, SL1, BW, 0);
@@ -252,7 +253,8 @@ export function buildVBlock(M) {
   // Classrooms on every floor open onto galleries that run right round the courtyard, with the
   // same slotted parapets, downstand beams and roof overhang as the road side. A switchback ramp
   // with solid slotted parapets climbs along the tower end of the courtyard.
-  const CQ0 = -DEPTH - CORR, CQ1 = CQ0 - 14, BG = CQ1 - CORR, BACK = BG - 9.2, CB = 11;
+  const CQ0 = -DEPTH - CORR, CQ1 = CQ0 - 10, BG = CQ1 - CORR, BACK = BG - 7.4,   // ~36 m deep overall, as the OSM outline
+  CB = 5;
   const XA = SL0 + CORR, XB = SL1 - CORR;   // courtyard x range
   B.push(SL1, 0, CQ0, Math.PI); corridorFacade(SL1 - SL0, CB, ['upper']); B.pop();            // gallery along the main slab
   B.push(SL0, 0, CQ1, 0); corridorFacade(SL1 - SL0, CB, ['upper']); B.pop();                  // gallery along the back range
@@ -266,9 +268,9 @@ export function buildVBlock(M) {
   B.box(M.paving, XB - XA, .08, CQ0 - CQ1, (XA + XB) / 2, .04, (CQ0 + CQ1) / 2);
   // outer faces of the new ranges: plain punched windows
   B.push(CX1, 0, BACK, Math.PI);
-  for (let k = 0; k < ST; k++) for (let i = 0; i < 11; i++) win(i * 5.3 + 1.6, k * SH + 1.0, .1, 2.2, 1.4, 2);
+  for (let k = 0; k < ST; k++) for (let i = 0; i < Math.floor((CX1 - TX0 - 1) / 5.3); i++) win(i * 5.3 + 1.6, k * SH + 1.0, .1, 2.2, 1.4, 2);
   B.pop();
-  for (const [x, y] of [[-14, 4.6], [-1, 8], [9, 4.6], [14, 11.4]]) B.box(M.winFrame, .9, .6, .35, x, y, BACK - .18);
+  for (const [x, y] of [[-28, 4.6], [-20, 8], [-12, 4.6], [-6, 11.4]]) B.box(M.winFrame, .9, .6, .35, x, y, BACK - .18);
   B.push(TX0, 0, BACK, -Math.PI / 2); for (let k = 0; k < ST; k++) for (let i = 0; i < 5; i++) win(i * 5.4 + 1.8, k * SH + 1.0, .1, 2.2, 1.4, 2); B.pop();
   B.push(CX1, 0, -DEPTH, Math.PI / 2); for (let k = 0; k < ST; k++) for (let i = 0; i < 5; i++) win(i * 5.4 + 1.8, k * SH + 1.0, .1, 2.2, 1.4, 2); B.pop();
   // switchback ramp: two lanes, each run climbs half a storey (IMG_3846/3847)

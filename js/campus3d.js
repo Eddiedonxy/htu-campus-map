@@ -15,6 +15,7 @@ import { buildAuditorium, buildGate, buildFence, buildFlagpoles } from './models
 import { addNature, grassTexture, paverTexture, asphaltTexture, noiseTexture, cloudTexture } from './models/nature.js';
 import { Builder, weather } from './models/kit.js';
 import { createSatelliteGround } from './satellite.js';
+import { addSurroundings } from './surroundings.js';
 import { EffectComposer } from '../vendor/three/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/three/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/three/jsm/postprocessing/GTAOPass.js';
@@ -46,19 +47,19 @@ const C = { wine: 0x6d1a2a, gold: 0xf3b61f };
 // pos = label anchor / camera target, door = where walking routes end.
 export const PLACES = {
   GATE: { pos: [-4.35, 0], door: [0, -3], h: 10, view: { dist: 50, az: 20, el: 14 } },
-  V: { pos: [32, -55], door: [8.4, -75.5], h: 18, view: { dist: 78, az: 262, el: 12 } },
-  AUD: { pos: [-50, -43], door: [-48, -78], h: 24, view: { dist: 92, az: 120, el: 16 } },
+  V: { pos: [36, -38], door: [15.6, -44], h: 18, view: { dist: 78, az: 262, el: 12 } },
+  AUD: { pos: [-49, -35], door: [-48, -67], h: 24, view: { dist: 92, az: 120, el: 16 } },
 };
 // Ground footprints for the mini-map: [x0, z0, x1, z1].
 export const FOOTPRINTS = {
-  GATE: [-13.5, -1, 5, 1], V: [8.3, -92, 55.5, -19], AUD: [-76, -73, -24, -18],
+  GATE: [-13.5, -1, 5, 1], V: [17.4, -59.8, 53.8, -17.1], AUD: [-63, -64, -33, -14],
 };
 export const BOUNDS = { x0: -150, x1: 70, z0: -180, z1: 60 };
 
 // Walking network, only along surfaces seen in the footage.
 const NODES = {
-  gate: [0, -3], gateV: [5.8, -6.5], gateW: [-10.5, -4], brickG: [-16, -8], roadV: [5.8, -75.5], vDoor: [8.4, -75.5], roadX: [5.8, -96], roadXW: [-11.5, -96],
-  fieldX: [-12.6, -96], brickX: [-16, -96], brickA: [-16, -78], audFront: [-48, -78],
+  gate: [0, -3], gateV: [5.8, -6.5], gateW: [-10.5, -4], brickG: [-16, -8], roadV: [5.8, -44], vDoor: [15.6, -44], roadX: [5.8, -60], roadXW: [-11.5, -60],
+  fieldX: [-12.6, -60], brickX: [-16, -60], brickA: [-16, -67], audFront: [-48, -67],
 };
 const EDGES = [
   ['gate', 'gateV', 'the gap in the fence by the gate'], ['gateV', 'roadV', 'the brick walkway beside V Block'], ['roadV', 'vDoor', 'the arched V Block entrance'],
@@ -208,17 +209,18 @@ export function createCampus({ host, onPick, onHover }) {
   // ---------- ground ----------
   const baseGround = flat(1600, 1600, new THREE.MeshStandardMaterial({ map: noiseTexture([122, 146, 80], 14, 256, 9000, [160, 160]), roughness: 1 }), -40, -60, -.3);
   const field = flat(100, 92, new THREE.MeshStandardMaterial({ map: grassTexture([124, 154, 74], [5, 4.5]), roughness: 1 }), -60, -124, .03);   // the field
-  flat(15, 80, new THREE.MeshStandardMaterial({ map: grassTexture([96, 150, 58], [2, 9]), roughness: 1 }), 15.5, -55, .03);       // V Block lawn
+  flat(10, 42, new THREE.MeshStandardMaterial({ map: grassTexture([96, 150, 58], [2, 6]), roughness: 1 }), 12.3, -38.5, .03);       // V Block lawn
   // real satellite imagery under everything we haven't modelled from the photos; the drawn
   // ground stays underneath as a fallback when the imagery can't load (offline, blocked)
   if (!new URLSearchParams(location.search).has('nosat')) {
     const credit = document.createElement('div'); credit.className = 'sat-credit'; host.appendChild(credit);
-    createSatelliteGround(scene, {
+    const sat = createSatelliteGround(scene, {
       anisotropy: renderer.capabilities.getMaxAnisotropy(),
-      onCredit: t => credit.textContent = t,
+      onCredit: t => credit.textContent = t + ' · Buildings © OpenStreetMap, Google, Microsoft (Overture, ODbL)',
       onReady: share => { if (share > .5) { baseGround.visible = false; field.visible = false; } },
     });
-  }
+    addSurroundings(scene, { roofMaterial: sat.material, uvAt: sat.uvAt });
+  } else addSurroundings(scene);
 
   // ---------- the road (IMG_3842/3844, seen from V Block's top corridor) ----------
   // Two lanes, one through each arch of the gate, split by a narrow kerbed median with round
@@ -231,7 +233,7 @@ export function createCampus({ host, onPick, onHover }) {
   flat(.16, L + 45, line, R1 - .35, -L / 2 + 22, .06); flat(.16, L + 45, line, R0 + .35, -L / 2 + 22, .06);
   const K = new Builder();
   for (let z = 40; z > -L; z -= 1) {
-    if ((z < -93 && z > -99) || (z < 3 && z > -2)) continue;   // gaps at the crossing and the middle pillars
+    if ((z < -57 && z > -63) || (z < 3 && z > -2)) continue;   // gaps at the crossing and the middle pillars
     for (const x of [MD0 + .1, MD1 - .1]) K.box(z % 2 ? M.fenceCap : M.dark, .2, .22, 1, x, .11, z - .5);
     K.box(M.soil || M.dark, MD1 - MD0 - .4, .18, 1, (MD0 + MD1) / 2, .09, z - .5);
   }
@@ -239,7 +241,7 @@ export function createCampus({ host, onPick, onHover }) {
   scene.add(K.build());
   // zebra crossing at the ATM, across both lanes
   const zebra = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: .6 });
-  for (let x = R0 + .5; x < R1 - .3; x += .85) flat(.55, 3, zebra, x, -96, .07);
+  for (let x = R0 + .5; x < R1 - .3; x += .85) flat(.55, 3, zebra, x, -60, .07);
   // lamp posts on the median, arms over both lanes
   const P = new Builder();
   for (let z = -14; z > -L; z -= 30) {
@@ -254,21 +256,21 @@ export function createCampus({ host, onPick, onHover }) {
   const pav = (w, d, x, z, y = .06) => flat(w, d, new THREE.MeshStandardMaterial({ map: tex(paverTexture(), w, d, 4), roughness: .9 }), x, z, y);
   pav(6.3, 90, -16.05, -51);                       // brick road between the railing and the auditorium lawn
   pav(41, 15, -39.6, -9.5);                        // car park between the gate wall and the auditorium (IMG_3841/3842)
-  pav(36, 10, -42, -79);                           // forecourt at the auditorium front
-  pav(6, 86, -48, -126, .065);                     // walkway across the field
-  pav(3, 88, 5.8, -50);                            // brick walkway inside the V Block railing (IMG_3829)
+  pav(30, 10, -48, -69);                           // forecourt at the auditorium front
+  pav(6, 86, -48, -118, .065);                     // walkway across the field
+  pav(3, 58, 5.8, -35);                            // brick walkway inside the V Block railing (IMG_3829)
   const lines = new Builder();
   for (let x = -57; x < -21; x += 2.7) { lines.box(M.fenceCap, .1, .02, 4.6, x, .075, -4.6); lines.box(M.fenceCap, .1, .02, 4.6, x, .075, -14.4); }
-  for (let z = -10; z > -92; z -= 4) lines.box(M.fenceCap, .1, .02, 1.6, -16.05, .075, z);  // dashed centre line on the brick road
+  for (let z = -10; z > -84; z -= 4) lines.box(M.fenceCap, .1, .02, 1.6, -16.05, .075, z);  // dashed centre line on the brick road
   scene.add(lines.build());
   const WK = new Builder();
-  for (const x of [-51.1, -44.9]) for (let z = -84; z > -168; z -= 1) WK.box(M.fenceCap, .25, .2, .98, x, .1, z - .5);
+  for (const x of [-51.1, -44.9]) for (let z = -76; z > -160; z -= 1) WK.box(M.fenceCap, .25, .2, .98, x, .1, z - .5);
   scene.add(WK.build());
 
   // ---------- boundary walls with brown railings ----------
   const F = new Builder();
-  buildFence(F, M, 4.1, -8, 4.1, -73.5); buildFence(F, M, 4.1, -77.5, 4.1, -94);    // V Block side, at the road edge (gap at the entrance)
-  buildFence(F, M, -12.7, -8, -12.7, -94); buildFence(F, M, -12.7, -98, -12.7, -146); // auditorium side, gap at the crossing
+  buildFence(F, M, 4.1, -8, 4.1, -42); buildFence(F, M, 4.1, -46, 4.1, -58);    // V Block side, at the road edge (gap at the entrance)
+  buildFence(F, M, -12.7, -8, -12.7, -58); buildFence(F, M, -12.7, -62, -12.7, -146); // auditorium side, gap at the crossing
   buildFence(F, M, 11, 0, 40, 0); buildFence(F, M, -19.5, 0, -60, 0);                // front wall either side of the gate
   buildFlagpoles(F, M, -21.5, [-40, -42, -44]);                                      // flagpoles on the auditorium lawn (IMG_3840/3843)
   scene.add(F.build());
@@ -278,30 +280,31 @@ export function createCampus({ host, onPick, onHover }) {
   function building(id, obj) { obj.userData.bid = id; scene.add(obj); buildings.set(id, { group: obj }); return obj; }
 
   const gate = buildGate(M); gate.position.set(-4.35, 0, 0); building('GATE', gate);
-  const v = buildVBlock(M); v.position.set(10.5, 0, -45); v.rotation.y = -Math.PI / 2; building('V', v);
-  const aud = buildAuditorium({ ...M, frame: M.frame }); aud.position.set(-48, 0, -68); aud.rotation.y = Math.PI; building('AUD', aud);
+  const v = buildVBlock(M); v.position.set(17.4, 0, -13.8); v.rotation.y = -Math.PI / 2; building('V', v);   // front face and ends on the OpenStreetMap outline of V Block
+  const aud = buildAuditorium({ ...M, frame: M.frame }); aud.position.set(-51.4, 0, -57); aud.rotation.y = Math.PI;
+  aud.scale.set(.77, 1, .82); building('AUD', aud);   // footprint fitted to the OpenStreetMap outline of the hall (27 x 43 m)
 
   // ATM pylon (Zenith / GCB) by the north end of V Block, as in the photos
   {
     const A = new Builder();
-    A.box(new THREE.MeshStandardMaterial({ color: 0x8c1d22, roughness: .5 }), .35, 6, .35, 8.6, 3, -96);
-    A.box(new THREE.MeshStandardMaterial({ color: 0xd8231d, roughness: .5 }), 1.4, 1.5, .25, 8.6, 5.7, -96);
-    A.box(new THREE.MeshStandardMaterial({ color: 0xf0b21a, roughness: .5 }), 1.2, 2.2, .25, 10, 4.2, -96.3);
-    A.box(M.metal, .15, 5.4, .15, 10, 2.7, -96.3);
+    A.box(new THREE.MeshStandardMaterial({ color: 0x8c1d22, roughness: .5 }), .35, 6, .35, 8.6, 3, -60);
+    A.box(new THREE.MeshStandardMaterial({ color: 0xd8231d, roughness: .5 }), 1.4, 1.5, .25, 8.6, 5.7, -60);
+    A.box(new THREE.MeshStandardMaterial({ color: 0xf0b21a, roughness: .5 }), 1.2, 2.2, .25, 10, 4.2, -60.3);
+    A.box(M.metal, .15, 5.4, .15, 10, 2.7, -60.3);
     scene.add(A.build());
   }
 
   // ---------- trees, palms, shrubs and flowers (where the photos show them) ----------
   const shrubs = [];
-  for (let z = 30; z > -L; z -= 6) if (Math.abs(z + 96) > 4 && Math.abs(z) > 4) shrubs.push([-4.5, z, .75]);   // median shrubs
-  for (let z = -10; z > -92; z -= 6) if (Math.abs(z + 75.5) > 4) shrubs.push([8.6, z, .75]);
-  for (const x of [-31, -37, -59, -65]) shrubs.push([x, -75, .8]);
-  for (let z = -22; z > -66; z -= 5) shrubs.push([-23, z, .7]);   // shrubs along the auditorium's road side
+  for (let z = 30; z > -L; z -= 6) if (Math.abs(z + 60) > 4 && Math.abs(z) > 4) shrubs.push([-4.5, z, .75]);   // median shrubs
+  for (let z = -10; z > -56; z -= 6) if (Math.abs(z + 44) > 4) shrubs.push([8.6, z, .75]);
+  for (const x of [-31, -37, -59, -65]) shrubs.push([x, -67, .8]);
+  for (let z = -14; z > -58; z -= 5) shrubs.push([-23, z, .7]);   // shrubs along the auditorium's road side
   addNature(scene, {
-    trees: [[26, -98, 1.2], [20, -104, 1], [30, -10, 1.1], [64, -40, 1], [-84, -30, 1.2], [-86, -62, 1.1], [-25, -125, 1.2], [-60, -150, 1.3], [-95, -110, 1.3], [-20, -150, 1.1], [-85, -150, 1.2], [-105, -75, 1.2], [64, -75, 1.1], [-35, 12, 1], [-60, 15, 1.1], [30, 15, 1.1]],
-    palms: [[-34, -75, 1], [-63, -75, .9], [9, -24, .7], [9, -61, .75], [-16, -20, .85]],
+    trees: [[26, -66, 1.2], [20, -72, 1], [30, -10, 1.1], [64, -40, 1], [-84, -30, 1.2], [-86, -62, 1.1], [-25, -125, 1.2], [-60, -150, 1.3], [-95, -110, 1.3], [-20, -150, 1.1], [-85, -150, 1.2], [-105, -75, 1.2], [64, -75, 1.1], [-35, 12, 1], [-60, 15, 1.1], [30, 15, 1.1]],
+    palms: [[-34, -67, 1], [-63, -67, .9], [9, -18, .7], [9, -38, .75], [-16, -20, .85]],
     shrubs,
-    flowers: [[8.4, -30], [8.4, -55], [-34, -74], [-62, -74]],
+    flowers: [[8.4, -24], [8.4, -50], [-34, -66], [-62, -66]],
   });
 
   // ---------- ambient occlusion (desktop only, phones render directly) ----------
