@@ -44,7 +44,24 @@ function stopOrbit() { scene?.stop(); }
 
 // ---------------- panel ----------------
 const panel = $('#panel'), body = $('#panelBody');
+// ---------------- building rail: one tap to any building, in the order you meet them walking in ----------------
+const RAIL_ORDER = ['GATE', 'AUD', 'V'];
+const SIGN = { GATE: 'G', AUD: 'AU', V: 'V' };
+const railList = () => model.buildings.filter(b => b.inScene).sort((a, c) => (RAIL_ORDER.indexOf(a.id) + 1 || 99) - (RAIL_ORDER.indexOf(c.id) + 1 || 99));
+const minsBetween = (a, b) => { if (!a || !b || a === b) return null; const r = route(a.id, b.id); return r ? Math.max(1, Math.round(r.metres / 75)) : null; };
+function renderRail() {
+  const rail = $('#rail'), cur = state.building;
+  rail.innerHTML = railList().map(b => {
+    const m = cur && cur !== b ? minsBetween(cur, b) : (b.id === 'GATE' ? null : minsBetween(byKey('GATE'), b));
+    const sub = cur === b ? 'You are here' : m ? `${m} min walk${cur ? '' : ' from gate'}` : 'Start here';
+    return `<button class="stop" data-b="${esc(b.id)}" ${cur === b ? 'aria-current="true"' : ''}><span class="sign">${esc(SIGN[b.id] || b.id.slice(0, 2))}</span><span class="stop-t"><b>${esc(b.short || b.name)}</b><small>${esc(sub)}</small></span></button>`;
+  }).join('') + `<button class="stop more" id="railMore"><span class="sign">+</span><span class="stop-t"><b>All buildings</b><small>${model.buildings.filter(b => b.name).length} on campus</small></span></button>`;
+  rail.querySelectorAll('[data-b]').forEach(x => x.onclick = () => { const b = byKey(x.dataset.b); if (b === state.building) { flyToBuilding(b); return; } openBuilding(b, { fly: true }); });
+  $('#railMore').onclick = directory;
+  rail.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+}
 function showPanel(html, { peek = false } = {}) {
+  if (model) renderRail();
   body.innerHTML = html; body.scrollTop = 0;
   panel.classList.remove('hidden'); panel.classList.toggle('peek', peek && isPhone());
 }
@@ -190,6 +207,11 @@ function renderBuilding() {
   const floors = [...new Set(b.rooms.map(x => x.floor))].sort((a, c) => a - c);
   const title = b.name || 'Unnamed building';
   const inner = interiorFor(b, r);
+  const list = railList(), at = list.indexOf(b);
+  const prev = at > 0 ? list[at - 1] : null, next = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
+  const nav = at < 0 ? '' : `<div class="pn"><button class="btn ghost icon" id="prevB" ${prev ? `aria-label="Previous building: ${esc(prev.short || prev.name)}"` : 'disabled aria-label="No previous building"'}>${ICON.back}</button><button class="btn ghost icon" id="nextB" ${next ? `aria-label="Next building: ${esc(next.short || next.name)}"` : 'disabled aria-label="No next building"'}><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></div>`;
+  const others = b.inScene ? list.filter(x => x !== b) : [];
+  const walkTo = others.length && !r ? `<h2 class="h2">Walk from here to</h2><div class="walkto">${others.map(o => { const m = minsBetween(b, o); return `<button class="wt" data-to="${esc(o.id)}"><span class="sign sm">${esc(SIGN[o.id] || o.id.slice(0, 2))}</span><span><b>${esc(o.short || o.name)}</b><small>${m ? `${m} min` : ''}</small></span></button>`; }).join('')}</div>` : '';
   const target = r ? `<div class="target"><span class="code">${esc(r.code)}</span><span class="where"><b>${esc(floorName(r.floor))}</b>${esc(r.name || 'Room')}${r.capacity ? ` · ${esc(r.capacity)} seats` : ''}</span></div>
     <dl class="rfacts"><div><dt>Floor</dt><dd>${esc(floorName(r.floor).replace(' floor', ''))}</dd></div><div><dt>Type</dt><dd>${esc(ROOM_KIND[r.type] || r.type)}</dd></div><div><dt>${r.capacity ? 'Seats' : 'Status'}</dt><dd>${r.capacity ? esc(r.capacity) : (r.note === 'sample' ? 'Sample' : 'Checked')}</dd></div></dl>` : '';
   const xpMode = !!xp && isPhone();
@@ -198,7 +220,7 @@ function renderBuilding() {
   showPanel(`
     ${xpMode ? target + way + (r && b.center ? `<button class="btn gold big" id="dir2">${ICON.walk} Take me there</button>` : '') : ''}
     ${b.photo ? `<div class="hero" style="background-image:url('${esc(b.photo)}')"></div>` : ''}
-    <button class="btn ghost" id="back">${ICON.back} Back</button>
+    <div class="bhead"><button class="btn ghost" id="back">${ICON.back} Campus</button>${nav}</div>
     <p class="eyebrow" style="margin-top:12px">${esc(CATEGORY[b.category] || 'Building')}${b.curated && !b.id.startsWith('osm') ? ` · Code ${esc(b.id)}` : ''}</p>
     <h1 class="title">${esc(title)}</h1>
     ${xpMode ? '' : target + way}
@@ -214,6 +236,7 @@ function renderBuilding() {
     </div>
     ${b.center ? '' : `<p class="muted">This building is on the official campus map. We haven’t modelled it in 3D yet; it’s coming one building at a time.</p>`}
     <div id="routeBox"></div>
+    ${walkTo}
     ${b.rooms.length ? `
       <h2 style="font-size:17px;margin-top:6px">Floors</h2>
       <div class="floor-tabs" role="tablist">${floors.map(f => `<button class="floor-tab" role="tab" data-f="${f}" aria-selected="${f === state.floor}">${esc(floorName(f).replace(' floor', ''))}</button>`).join('')}</div>
@@ -227,6 +250,9 @@ function renderBuilding() {
     ${DEV && b.osm_id ? `<p class="muted">OSM id: ${esc(b.osm_id)}</p>` : ''}
     ${footer()}`, { peek: isPhone() && (!r || !!xp) });
   $('#back').onclick = () => { closeExplorer(); home(); scene.overview(); };
+  if (prev) $('#prevB').onclick = () => openBuilding(prev, { fly: true });
+  if (next) $('#nextB').onclick = () => openBuilding(next, { fly: true });
+  body.querySelectorAll('[data-to]').forEach(x => x.onclick = () => { const to = byKey(x.dataset.to), from = b; closeExplorer(); openBuilding(to, { fly: false, explore: false }); panel.classList.remove('peek'); directions(to, from.id); setTimeout(() => $('#routeBox')?.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' }), 60); });
   $('#share').onclick = share;
   for (const id of ['#dir', '#dir2']) { const d = $(id); if (d) d.onclick = () => { closeExplorer(); panel.classList.remove('peek'); directions(b); }; }
   const x = $('#explore'); if (x) x.onclick = () => openExplorer(b, state.room);

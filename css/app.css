@@ -211,7 +211,7 @@ body.x-open .fab-col{display:none}
 .gfab{color:var(--ink);text-decoration:none}
 
 .sat-credit{position:absolute;z-index:1;left:8px;bottom:4px;font-size:9.5px;color:rgba(255,255,255,.85);text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none}
-@media(max-width:760px){.sat-credit{bottom:auto;top:calc(64px + var(--sat));left:12px;right:auto;max-width:62vw;font-size:8.5px;line-height:1.25}}
+@media(max-width:760px){.sat-credit{bottom:auto;top:calc(66px + var(--sat));left:14px;right:auto;max-width:60vw;font-size:8px;line-height:1.25}}
 
 /* classes shown in place on the real building: the map stays visible and usable */
 .explorer.inplace{background:transparent;pointer-events:none}
@@ -234,3 +234,45 @@ body.x-open .fab-col{display:none}
 .move-hint{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;margin:0;padding:9px 16px;border-radius:999px;background:#2a1d14d9;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none;transition:opacity .5s}
 .move-hint.gone{opacity:0}
 @media (max-width:760px){.move-hint{bottom:auto;top:132px;font-size:12px;white-space:normal;width:max-content;max-width:88vw;text-align:center}}
+
+/* ---------- building rail: wayfinding signs, one tap to any building ---------- */
+.rail{flex:none;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 14px 10px;border-bottom:1px solid var(--line);scrollbar-width:none;background:linear-gradient(var(--bg),var(--bg))}
+.rail::-webkit-scrollbar{display:none}
+.stop{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px 6px 6px;border:1px solid var(--line);border-radius:14px;background:var(--bg);text-align:left;transition:border-color .2s,background .2s}
+.stop:hover{border-color:#d9c9a8}
+.stop[aria-current=true]{background:var(--wine);border-color:var(--wine);color:#fff}
+.stop[aria-current=true] small{color:#f6d9a0}
+.stop-t b{display:block;font-size:14px;line-height:1.2;white-space:nowrap}
+.stop-t small{display:block;font-size:12px;color:var(--mute);white-space:nowrap}
+.sign{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--wine);color:var(--gold);font-weight:800;font-size:15px;letter-spacing:-.3px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.stop[aria-current=true] .sign{background:var(--gold);color:var(--wine)}
+.stop.more .sign{background:var(--soft);color:var(--mute);box-shadow:none;font-size:20px}
+.sign.sm{width:34px;height:34px;font-size:13px;border-radius:9px}
+.stop:focus-visible,.wt:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media(max-width:760px){.rail{padding:2px 12px 10px}}
+
+/* building header: back to campus + previous / next building */
+.bhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pn{display:flex;gap:6px}
+.btn.icon{width:44px;padding:0;justify-content:center}
+.btn[disabled]{opacity:.35;cursor:default}
+
+/* walk from here to another building */
+.h2{font-size:16px;font-weight:800;margin:18px 0 8px}
+.walkto{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.wt{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px 8px 8px;border:1px solid var(--line);border-radius:14px;background:var(--bg);text-align:left}
+.wt b{display:block;font-size:14px;line-height:1.2}
+.wt small{color:var(--mute);font-size:12px}
+.wt:hover{border-color:var(--gold)}
+
+/* calmer panel: quieter notes, clearer hierarchy */
+.panel-body{padding:16px 20px 24px}
+.title{font-size:28px;letter-spacing:-.6px;line-height:1.08;margin:4px 0 10px}
+.note.sample{background:transparent;color:var(--mute);padding:0 0 0 14px;border-left:3px solid #e9b8c1;border-radius:0;font-size:13px}
+.target{border-radius:16px;box-shadow:0 8px 20px rgba(109,26,42,.22)}
+.btn.gold.big{width:100%;justify-content:center;height:52px;font-size:16px;border-radius:14px;margin-top:6px}
+.fab{border-radius:14px;transition:transform .15s}
+.fab:active{transform:scale(.94)}
+.fab-col{gap:10px}
+@media(max-width:760px){.panel.peek .panel-body{max-height:150px}}
+@media (hover:none){.tip{display:none!important}}
