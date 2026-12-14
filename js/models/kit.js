@@ -41,7 +41,8 @@ export class Builder {
     const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(w, h); s.lineTo(0, h); s.lineTo(0, 0);
     for (const o of holes) {
       const p = new THREE.Path();
-      if (o.arch) { const r = o.w / 2; p.moveTo(o.x, o.y); p.lineTo(o.x + o.w, o.y); p.lineTo(o.x + o.w, o.y + o.h); p.absarc(o.x + r, o.y + o.h, r, 0, Math.PI, false); p.lineTo(o.x, o.y); }
+      if (o.round) { const r = o.h / 2; p.moveTo(o.x + r, o.y); p.lineTo(o.x + o.w - r, o.y); p.absarc(o.x + o.w - r, o.y + r, r, -Math.PI / 2, Math.PI / 2, false); p.lineTo(o.x + r, o.y + o.h); p.absarc(o.x + r, o.y + r, r, Math.PI / 2, Math.PI * 1.5, false); }
+      else if (o.arch) { const r = o.w / 2; p.moveTo(o.x, o.y); p.lineTo(o.x + o.w, o.y); p.lineTo(o.x + o.w, o.y + o.h); p.absarc(o.x + r, o.y + o.h, r, 0, Math.PI, false); p.lineTo(o.x, o.y); }
       else { p.moveTo(o.x, o.y); p.lineTo(o.x + o.w, o.y); p.lineTo(o.x + o.w, o.y + o.h); p.lineTo(o.x, o.y + o.h); p.lineTo(o.x, o.y); }
       s.holes.push(p);
     }
@@ -133,8 +134,9 @@ float wn(float x) { float i = floor(x), f = fract(x); return mix(wh(i), wh(i + 1
 
 // Parapet panel with long horizontal slots (V Block balconies).
 export function slottedParapet(B, mat, cap, x, y, z, w, h = 1.0, { slots = 2, rows = 1 } = {}) {
-  const holes = [], sw = Math.min(1.25, (w - .5) / slots - .3), gap = (w - slots * sw) / (slots + 1);
-  for (let r = 0; r < rows; r++) for (let i = 0; i < slots; i++) holes.push({ x: gap + i * (sw + gap), y: h * (rows === 1 ? .32 : .25 + r * .3), w: sw, h: .09 });
+  // long slots with rounded ends (IMG_3831, 3835)
+  const holes = [], sw = Math.min(1.7, (w - .5) / slots - .3), gap = (w - slots * sw) / (slots + 1);
+  for (let r = 0; r < rows; r++) for (let i = 0; i < slots; i++) holes.push({ x: gap + i * (sw + gap), y: h * (rows === 1 ? .3 : .25 + r * .3), w: sw, h: .15, round: true });
   B.push(x, y, z); B.wall(mat, w, h, .14, holes); B.pop();
   B.box(cap, w + .04, .08, .26, x + w / 2, y + h + .04, z - .07);
 }

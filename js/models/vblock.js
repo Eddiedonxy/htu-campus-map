@@ -119,7 +119,7 @@ export function buildVBlock(M) {
   // ---------- main slab: x -27 .. 18.5, 7 bays ----------
   const SL0 = -27, BAYS = 7, BW = 6.5, SL1 = SL0 + BAYS * BW;
   B.push(SL0, 0, 0); corridorFacade(SL1 - SL0, BAYS, ['rail', 'wall', 'grille', 'louvre', 'rail', 'louvre', 'rail']); B.pop();
-  B.box(M.wall, SL1 - SL0, H, DEPTH - CORR - .25, (SL0 + SL1) / 2, H / 2, -CORR - .25 - (DEPTH - CORR - .25) / 2);
+  B.box(M.wall, SL1 - SL0, H, DEPTH - CORR - .5, (SL0 + SL1) / 2, H / 2, -CORR - .25 - (DEPTH - CORR - .5) / 2);
   beamStubs(SL0, SL1, BW, 0);
 
   // ---------- gate-end core: solid block with pairs of small louvred windows ----------
@@ -142,51 +142,63 @@ export function buildVBlock(M) {
   B.box(M.wall, CX1 - SL1 - CORR - .25, H, DEPTH - CD, (SL1 + CX1 - CORR - .25) / 2, H / 2, -CD - (DEPTH - CD) / 2);
   beamStubs(-DEPTH, -CD, (DEPTH - CD) / 2, CX1, 'z');
 
-  // back facade: plain punched windows
-  B.push(CX1, 0, -DEPTH, Math.PI);
-  for (let k = 0; k < ST; k++) for (let i = 0; i < 13; i++) win(i * 5.4 + 1.6, k * SH + 1.0, .1, 2.2, 1.4, 2);
-  B.pop();
-  for (const [x, y] of [[-14, 4.6], [-1, 8], [9, 4.6], [14, 11.4]]) B.box(M.winFrame, .9, .6, .35, x, y, -DEPTH - .18);
 
   // ---------- stair tower: x -34 .. -27, front 1.2 m proud of the corridors ----------
-  const TX0 = -34, TW = 7, TF = 1.2, TH = H + 1.4, TB = -9;
-  const WY = k => k * SH + .75, WH = 2.3;
+  // From IMG_3829/3830 (front-on): one wide arch over a raised porch with steps, the glazed
+  // lobby screen behind it, "V / ASOGLI COMPLEX" painted above the arch, and a single column
+  // of big windows at the stair landings (half-levels) with cream spandrels. The narrow strip of
+  // tall windows seen in IMG_3581 is on the tower's side face, above a side arch into the porch.
+  const TX0 = -33.2, TW = 6.2, TF = 1.2, TH = H + 2.4, TB = -9;
+  const LY = [6.7, 9.9, 13.1], WH = 2.15;
+  const arch = { x: .9, y: 0, w: 4.4, h: 2.3, arch: true };
+  const bay = { x: 1.7, y: 6.5, w: 2.8, h: TH - 1.0 - 6.5 };
+  const PZ = TF - 3.2; // back of the porch (glazed screen)
   B.push(TX0, 0, TF);
   {
-    const strip = { x: .45, y: 4.0, w: 1.35, h: H - 4.0 + .1 };
-    const bay = { x: 2.4, y: 4.0, w: 3.95, h: H - 4.0 + .1 };
-    const archA = { x: .4, y: 0, w: 1.45, h: 2.05, arch: true };
-    const archB = { x: 2.45, y: 0, w: 3.85, h: 1.15, arch: true };
-    B.wall(M.wall, TW, TH, .4, [strip, bay, archA, archB]);
-    // recessed strip and bay: spandrel panels + windows set back 0.3 m
-    for (const o of [strip, bay]) {
-      B.push(o.x, o.y, -.5); B.wall(M.shade, o.w, o.h, .15, []); B.pop();
-      for (let k = 1; k < ST; k++) {
-        win(o.x + .06, WY(k), -.42, o.w - .12, WH, o === bay ? 4 : 2);
-        // cream spandrel below each window, with a thin drip line
-        const y0 = k === 1 ? o.y : WY(k - 1) + WH;
-        B.box(M.parapet, o.w - .02, WY(k) - y0 - .02, .1, o.x + o.w / 2, (y0 + WY(k)) / 2, -.37);
-        B.box(M.trimDark, o.w - .02, .03, .12, o.x + o.w / 2, y0 + .02, -.36);
-      }
-      B.box(M.parapet, o.w - .02, o.y + o.h - (WY(3) + WH), .1, o.x + o.w / 2, (WY(3) + WH + o.y + o.h) / 2, -.37);
-    }
-    // ground: porches behind both arches
-    for (const o of [archA, archB]) {
-      const top = o.h + o.w / 2;
-      B.box(M.shade, o.w, top, .2, o.x + o.w / 2, top / 2, -2.6);
-      B.box(M.shade, .2, top, 2.2, o.x + .1, top / 2, -1.5); B.box(M.shade, .2, top, 2.2, o.x + o.w - .1, top / 2, -1.5);
-      B.box(M.shade, o.w, .2, 2.2, o.x + o.w / 2, top + .1, -1.5);
-      B.box(M.paving, o.w + .4, .08, 2.6, o.x + o.w / 2, .04, -1.3);
-    }
-    door(archA.x + .25, 0, -2.48, .95, 2.1);
-    grille(B, M, archB.x + 1.0, .7, -2.45, 1.85, .95, true, .12);
-    // a thin dark staining line from the crown and under each sill
-    for (const x of [1.0, 3.1, 5.6]) B.box(M.stain, .25, 1.2, .01, x, TH - .7, .012);
+    B.wall(M.wall, TW, TH, .4, [arch, bay]);
+    // recessed window bay: back panel, windows at the landings, spandrels with drip lines
+    B.push(bay.x, bay.y, -.55); B.wall(M.shade, bay.w, bay.h, .15, []); B.pop();
+    LY.forEach((y, k) => {
+      win(bay.x + .06, y, -.44, bay.w - .12, WH, 4);
+      const y0 = k === 0 ? bay.y : LY[k - 1] + WH;
+      if (y - y0 > .05) { B.box(M.parapet, bay.w - .02, y - y0 - .02, .1, bay.x + bay.w / 2, (y0 + y) / 2, -.38); B.box(M.trimDark, bay.w - .02, .03, .12, bay.x + bay.w / 2, y0 + .02, -.37); }
+    });
+    B.box(M.parapet, bay.w - .02, bay.y + bay.h - (LY[2] + WH), .1, bay.x + bay.w / 2, (LY[2] + WH + bay.y + bay.h) / 2, -.38);
+    // staining streaks from the crown and the window sills
+    for (const x of [.8, 2.4, 3.9, 5.9]) B.box(M.stain, .3, 1.6, .01, x, TH - .9, .012);
+    for (const y of LY) for (const x of [2.1, 4.6]) B.box(M.stain, .18, .9, .01, x, y - .55, .012);
   }
   B.pop();
-  // tower body, leaving room for the two ground-floor porches
-  B.box(M.wall, TW, TH, TF - 2.8 - TB, TX0 + TW / 2, TH / 2, TB + (TF - 2.8 - TB) / 2);
-  B.box(M.wall, TW, TH - 3.4, 2.15, TX0 + TW / 2, 3.4 + (TH - 3.4) / 2, TF - 1.725);
+  // porch: raised floor, steps, side walls with side arches, ceiling, glazed lobby screen
+  {
+    const x0 = TX0 + arch.x, x1 = x0 + arch.w, top = arch.h + arch.w / 2;
+    B.box(M.paving, TW + 2.4, .15, 2.2, TX0 + TW / 2, .075, TF + 1.1);           // apron in front
+    for (let i = 0; i < 2; i++) { const t = .3 + i * .15; B.box(M.paving, arch.w + .6, t, .42, (x0 + x1) / 2, t / 2, TF + .25 - i * .42); B.box(M.trimDark, arch.w + .6, .02, .03, (x0 + x1) / 2, t - .01, TF + .46 - i * .42); } // steps rising into the arch
+    B.box(M.paving, TW - .4, .6, TF - .4 - PZ, TX0 + TW / 2, .3, (TF - .4 + PZ) / 2); // porch floor
+    B.box(M.shade, TW - .4, .25, TF - .4 - PZ, TX0 + TW / 2, top + .45, (TF - .4 + PZ) / 2); // porch ceiling
+    // side walls with arched openings (left one is the dark arch in IMG_3581, right one in IMG_3829)
+    for (const [sx, rot] of [[TX0, -Math.PI / 2], [TX0 + TW, Math.PI / 2]]) {
+      B.push(sx, 0, rot < 0 ? PZ : TF, rot);
+      const L = TF - PZ;
+      B.wall(M.wall, L, TH, .4, [{ x: rot < 0 ? L - 2.25 - .25 : .25, y: .6, w: 1.6, h: 1.55, arch: true }]);
+      B.pop();
+    }
+    // glazed screen with double glass doors
+    const sw = TW - .8, sh = 4.0, sx0 = TX0 + .4;
+    B.box(M.vglass, sw, sh, .05, sx0 + sw / 2, .6 + sh / 2, PZ);
+    for (let i = 0; i <= 5; i++) B.box(M.winFrame, .08, sh, .12, sx0 + i * sw / 5, .6 + sh / 2, PZ + .05);
+    for (const y of [.6, .6 + 2.3, .6 + 3.15, .6 + sh]) B.box(M.winFrame, sw, .08, .12, sx0 + sw / 2, y, PZ + .05);
+    B.box(M.metal, .04, .5, .04, TX0 + TW / 2 - .12, 1.7, PZ + .14); B.box(M.metal, .04, .5, .04, TX0 + TW / 2 + .12, 1.7, PZ + .14);
+    // CCTV camera under the sign
+    B.box(M.grille, .18, .14, .3, TX0 + TW / 2, 4.6, TF + .15); B.box(M.dark, .1, .1, .02, TX0 + TW / 2, 4.6, TF + .31);
+  }
+  // tower body behind the porch, and the upper part over it
+  B.box(M.wall, TW, TH, PZ - TB, TX0 + TW / 2, TH / 2, TB + (PZ - TB) / 2);
+  B.box(M.wall, TW - .8, TH - 4.6, TF - .8 - PZ, TX0 + TW / 2, 4.6 + (TH - 4.6) / 2, (TF - .8 + PZ) / 2);
+  // narrow strip of tall windows on the tower's left side face (IMG_3581), at the landing levels
+  B.push(TX0, 0, TF - .25, -Math.PI / 2);
+  for (const y of LY) { B.box(M.shade, 1.1, WH + .1, .05, -.85 + .55, y + WH / 2, -.02); win(-.85 + .05 + -0, y, .04, 1.0, WH, 2); }
+  B.pop();
   // stepped crown and lightning rod
   B.box(M.trim, TW + .2, .22, TF - TB + .2, TX0 + TW / 2, TH + .11, (TF + TB) / 2);
   B.box(M.wall, TW - 1.6, .75, TF - TB - 2, TX0 + TW / 2, TH + .58, (TF + TB) / 2);
@@ -198,7 +210,7 @@ export function buildVBlock(M) {
   for (let i = 0; i < 11; i++) B.box(M.metal, .5 - i * .025, .03, .03, TX0 + TW / 2, TH + 3 + i * .6, RZ);
 
   // ---------- wing: x -46 .. -34 ----------
-  const WX0 = -46, WW = 12;
+  const WX0 = -46, WW = 12.8;
   B.push(WX0, 0, 0);
   {
     const holes = [], arches = [-1, 1].map(s => WW / 2 + 1.5 + s * 1.85);
@@ -236,13 +248,68 @@ export function buildVBlock(M) {
   B.cyl(M.pipe, .065, .065, H + .5, TX0 - .25, H / 2, .2, 8);
   B.cyl(M.pipe, .065, .065, H + .5, WX0 + .2, H / 2, .2, 8);
 
+  // ---------- the hollow: an open courtyard behind the main slab (IMG_3845-3848) ----------
+  // Classrooms on every floor open onto galleries that run right round the courtyard, with the
+  // same slotted parapets, downstand beams and roof overhang as the road side. A switchback ramp
+  // with solid slotted parapets climbs along the tower end of the courtyard.
+  const CQ0 = -DEPTH - CORR, CQ1 = CQ0 - 14, BG = CQ1 - CORR, BACK = BG - 9.2, CB = 11;
+  const XA = SL0 + CORR, XB = SL1 - CORR;   // courtyard x range
+  B.push(SL1, 0, CQ0, Math.PI); corridorFacade(SL1 - SL0, CB, ['upper']); B.pop();            // gallery along the main slab
+  B.push(SL0, 0, CQ1, 0); corridorFacade(SL1 - SL0, CB, ['upper']); B.pop();                  // gallery along the back range
+  B.push(XA, 0, CQ0, Math.PI / 2); corridorFacade(CQ0 - CQ1, 3, ['upper']); B.pop();           // tower end
+  B.push(XB, 0, CQ1, -Math.PI / 2); corridorFacade(CQ0 - CQ1, 3, ['upper']); B.pop();          // gate end
+  // ranges round the courtyard
+  B.box(M.wall, CX1 - TX0, H, BG - .25 - BACK, (TX0 + CX1) / 2, H / 2, (BG - .25 + BACK) / 2);            // back range
+  B.box(M.wall, SL0 - .25 - TX0, H, -DEPTH - BG, (TX0 + SL0 - .25) / 2, H / 2, (-DEPTH + BG) / 2);        // tower-end range
+  B.box(M.wall, CX1 - SL1 - .25, H, -DEPTH - BG, (SL1 + .25 + CX1) / 2, H / 2, (-DEPTH + BG) / 2);        // gate-end range
+  // courtyard floor: worn concrete and grass
+  B.box(M.paving, XB - XA, .08, CQ0 - CQ1, (XA + XB) / 2, .04, (CQ0 + CQ1) / 2);
+  // outer faces of the new ranges: plain punched windows
+  B.push(CX1, 0, BACK, Math.PI);
+  for (let k = 0; k < ST; k++) for (let i = 0; i < 11; i++) win(i * 5.3 + 1.6, k * SH + 1.0, .1, 2.2, 1.4, 2);
+  B.pop();
+  for (const [x, y] of [[-14, 4.6], [-1, 8], [9, 4.6], [14, 11.4]]) B.box(M.winFrame, .9, .6, .35, x, y, BACK - .18);
+  B.push(TX0, 0, BACK, -Math.PI / 2); for (let k = 0; k < ST; k++) for (let i = 0; i < 5; i++) win(i * 5.4 + 1.8, k * SH + 1.0, .1, 2.2, 1.4, 2); B.pop();
+  B.push(CX1, 0, -DEPTH, Math.PI / 2); for (let k = 0; k < ST; k++) for (let i = 0; i < 5; i++) win(i * 5.4 + 1.8, k * SH + 1.0, .1, 2.2, 1.4, 2); B.pop();
+  // switchback ramp: two lanes, each run climbs half a storey (IMG_3846/3847)
+  {
+    const tilt = (mat, x, w, t, zA, yA, zB, yB) => {
+      const dz = zB - zA, dy = yB - yA, L = Math.hypot(dz, dy);
+      const m = new THREE.Matrix4().makeRotationX(Math.atan2(-dy, dz)).setPosition(x, (yA + yB) / 2, (zA + zB) / 2);
+      B.add(mat, new THREE.BoxGeometry(w, t, L), m);
+    };
+    const LW = 2.3, xIn = XA + LW / 2, xOut = XA + LW * 1.5, zN = CQ0 - 2.2, zS = CQ1 + 2.2;
+    for (let k = 0; k < ST - 1; k++) {
+      const y0 = k * SH, ym = y0 + SH / 2, y1 = y0 + SH;
+      tilt(M.shade, xOut, LW, .22, zS, y0 + .1, zN, ym);               // run up, outer lane
+      tilt(M.shade, xIn, LW, .22, zN, ym, zS, y1);                      // run back, inner lane
+      B.box(M.shade, LW * 2, .22, 2.2, XA + LW, ym - .1 + .1, CQ0 - 1.1); // landing at the main-slab end
+      // solid parapets with a row of slots, along the outer edge of both runs
+      for (const [x, ya, yb, za, zb] of [[XA + LW * 2 - .1, y0 + .1, ym, zS, zN], [XA + LW - .05, ym, y1, zN, zS]]) {
+        tilt(M.parapet, x, .2, 1.0, za, ya + .6, zb, yb + .6);
+        tilt(M.shade, x + (x > XA + LW + .5 ? .11 : -.11), .02, .1, za + (zb - za) * .1, ya + .65 + (yb - ya) * .1, zb - (zb - za) * .1, yb + .65 - (yb - ya) * .1);
+      }
+      B.box(M.parapet, .2, 1.1, 2.2, XA + LW * 2 - .1, ym + .45, CQ0 - 1.1);
+      // slim columns under the runs
+      for (const z of [zS + 2, (zS + zN) / 2, zN - 2]) B.box(M.wall, .3, ym, .3, xOut, ym / 2, z);
+    }
+  }
+
   // ---------- one roof over everything ----------
   const RX0 = WX0, RX1 = CX1;
   B.box(M.roof, RX1 - RX0 + OV * 2 - .1, .12, DEPTH + OV * 2 - .1, (RX0 + RX1) / 2, H + .62, -DEPTH / 2);
   B.box(M.shade, RX1 - RX0, .25, DEPTH, (RX0 + RX1) / 2, H + .1, -DEPTH / 2);
   roofEdge(RX0, 0, TX0, 0, 0, 1); roofEdge(TX0 + TW, 0, RX1, 0, 0, 1);
-  roofEdge(RX0, -DEPTH, RX1, -DEPTH, 0, -1);
-  roofEdge(RX0, 0, RX0, -DEPTH, -1, 0); roofEdge(RX1, 0, RX1, -DEPTH, 1, 0);
+  // roof over the ranges round the courtyard, open over the courtyard itself
+  for (const [x0, x1, z0, z1] of [[TX0, CX1, -DEPTH, CQ0], [TX0, CX1, CQ1, BACK], [TX0, XA, CQ0, CQ1], [XB, CX1, CQ0, CQ1]]) {
+    B.box(M.roof, x1 - x0, .12, z0 - z1, (x0 + x1) / 2, H + .62, (z0 + z1) / 2);
+    B.box(M.shade, x1 - x0, .25, z0 - z1, (x0 + x1) / 2, H + .1, (z0 + z1) / 2);
+  }
+  roofEdge(RX0, -DEPTH, TX0, -DEPTH, 0, -1); roofEdge(TX0, BACK, RX1, BACK, 0, -1);
+  roofEdge(RX0, 0, RX0, -DEPTH, -1, 0); roofEdge(RX1, 0, RX1, BACK, 1, 0); roofEdge(TX0, -DEPTH, TX0, BACK, -1, 0);
+  roofEdge(XA, CQ0, XB, CQ0, 0, -1); roofEdge(XA, CQ1, XB, CQ1, 0, 1);
+  roofEdge(XA, CQ0, XA, CQ1, 1, 0); roofEdge(XB, CQ0, XB, CQ1, -1, 0);
+  beamStubs(XA, XB, (XB - XA) / CB, CQ0 - OV); beamStubs(XA, XB, (XB - XA) / CB, CQ1);
   beamStubs(RX0 + 1, TX0 - 1, 3.5, 0);
   // ground plinth
   B.box(M.trimDark, RX1 - RX0, .3, DEPTH, (RX0 + RX1) / 2, .15, -DEPTH / 2);
@@ -276,10 +343,11 @@ export function buildVBlock(M) {
 
   const group = B.build();
   // "V / ASOGLI COMPLEX" lettering above the wide arch
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), new THREE.MeshStandardMaterial({
-    map: textTexture([{ text: 'V', size: 230, y: 170, weight: 700 }, { text: 'ASOGLI COMPLEX', size: 96, y: 380, weight: 800 }], { color: '#1d1d1f' }), transparent: true, roughness: .7,
+  // painted lettering above the arch (IMG_3829): a big V, then ASOGLI COMPLEX, about 2.5 m wide
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.3), new THREE.MeshStandardMaterial({
+    map: textTexture([{ text: 'V', size: 210, y: 150, weight: 800 }, { text: 'ASOGLI COMPLEX', size: 92, y: 360, weight: 800 }], { color: '#2a2622' }), transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2,
   }));
-  sign.position.set(TX0 + 2.45 + 3.85 / 2, 3.55, TF + .02);
+  sign.position.set(TX0 + TW / 2, 5.45, TF + .015);
   group.add(sign);
   return group;
 }

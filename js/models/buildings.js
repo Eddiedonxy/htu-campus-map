@@ -28,7 +28,7 @@ function glassBlockTexture() {
 //    railings, and "G. M. AFETI AUDITORIUM" in blue on the fascia.
 export function buildAuditorium(M) {
   const B = new Builder();
-  const SH = 3.7, ST = 4, H = SH * ST, X0 = -20, X1 = 16, D = 34, AT = 1.7;
+  const SH = 3.7, ST = 4, H = SH * ST, X0 = -20, X1 = 16, D = 52, AT = 1.7;
   const m = { ...M, wall: M.audWall, trim: M.audTrim, trimDark: M.audTrimDark };
   const dk = { ...m, frame: M.winFrame, glass: M.vglass, sill: m.trim };
   const gbMat = M.glassBlock || new THREE.MeshPhysicalMaterial({ map: glassBlockTexture(), roughness: .18, clearcoat: .7, envMapIntensity: 1.4 });
@@ -110,8 +110,10 @@ export function buildAuditorium(M) {
   {
     const gx0 = -15.2, gx1 = 16.2, cx = (gx0 + gx1) / 2, hw = (gx1 - gx0) / 2, rise = 6.2, gz = -2.4, y0 = H + 1.35, ov = .9;
     // roof planes running back from the gable
-    const s = new THREE.Shape(); s.moveTo(-hw - ov, 0); s.lineTo(0, rise + .25); s.lineTo(hw + ov, 0); s.lineTo(hw + ov, -.3); s.lineTo(0, rise - .2); s.lineTo(-hw - ov, -.3);
-    B.add(m.roof, new THREE.ExtrudeGeometry(s, { depth: D - 3, bevelEnabled: false }), new THREE.Matrix4().setPosition(cx, y0, -D + .8));
+    // roof planes run back from the gable over the full width, from just above the attic band (IMG_3840)
+    const rw = (X1 - X0) / 2 + .6, rr = 7.0, ry = H + AT - .25;
+    const s = new THREE.Shape(); s.moveTo(-rw, 0); s.lineTo(0, rr + .25); s.lineTo(rw, 0); s.lineTo(rw, -.3); s.lineTo(0, rr - .2); s.lineTo(-rw, -.3);
+    B.add(M.audRoof || m.roof, new THREE.ExtrudeGeometry(s, { depth: D - 3, bevelEnabled: false }), new THREE.Matrix4().setPosition((X0 + X1) / 2, ry, -D + .8));
     // gable face with vertical joints
     const gs = new THREE.Shape(); gs.moveTo(-hw, 0); gs.lineTo(0, rise); gs.lineTo(hw, 0);
     B.add(m.wall, new THREE.ExtrudeGeometry(gs, { depth: .3, bevelEnabled: false }), new THREE.Matrix4().setPosition(cx, y0, gz - .3));
@@ -168,40 +170,61 @@ export function buildAuditorium(M) {
   }
 
   // ---------- road side (local -x) ----------
-  const TZ = [-9.5, -29.5], TR = 3.3, TXC = X0 - .6;
+  // Re-surveyed from V Block's top corridor (IMG_3840, IMG_3843), field end (z = 0) to gate end (z = -D):
+  // a wing with two balcony bays and big white panels with small windows, a narrow glass-block
+  // tower that rises above the eave, five balcony bays with "G. M. AFETI AUDITORIUM" on the top
+  // fascia and a glazed top floor, a wide glass-block tower, and a plain end wall.
+  const RS = { wingPanels: [0, -10.5], wingBal: [-10.5, -16.8], narrow: -19.5, central: [-22.2, -44.2], wide: -47.1 };
   {
-    // front part: small windows; back part: plain wall (as photographed)
-    B.push(X0, 0, -D, -Math.PI / 2);
-    for (let k = 0; k < ST; k++) for (const lx of [D - 3.0, D - 1.6]) small(lx - .39, k * SH + 1.25, .1);
-    B.pop();
-    for (let k = 1; k < ST; k++) B.box(m.trim, .26, .5, 2.9, X0 - .12, k * SH - .15, -1.45);
-    // faceted balconies between the towers
-    const zA = TZ[0] - TR + .3, zB = TZ[1] + TR - .3, zM = (zA + zB) / 2, xo = X0 - 2.2, xm = X0 - 3.6;
-    const edge = [[X0 - 1.2, zA], [xm, zM], [X0 - 1.2, zB]];
-    const plan = [[X0, zA], ...edge, [X0, zB]];
-    for (let k = 1; k < ST; k++) { slab(m.trim, plan, k * SH + .1, .35); }
-    slab(m.trim, plan, H + .3, .3);
-    // back wall of the balconies: windows and doors
-    B.push(X0, 0, zB, -Math.PI / 2);
-    for (let k = 0; k < ST; k++) {
-      const L = zA - zB; for (let i = 0; i < 4; i++) { const x = .9 + i * (L - 1.8) / 4; ribbon(x, k * SH + .9, .05, 2.3, 1.6); B.box(M.door, .95, 2.15, .05, x + 2.7, k * SH + 1.075, .03); }
-    }
-    B.pop();
-    // thin round columns, railings, fascia with lettering
-    for (let s = 0; s < 2; s++) {
-      const [ax, az] = edge[s], [bx, bz] = edge[s + 1], len = Math.hypot(bx - ax, bz - az), ang = Math.atan2(bz - az, bx - ax);
-      const n = Math.round(len / 3.2);
-      for (let i = 0; i <= n; i++) { const t = i / n; B.cyl(m.trim, .16, .16, H, ax + (bx - ax) * t, H / 2, az + (bz - az) * t, 12); }
-      B.push(ax, 0, az, -ang);
-      for (let k = 0; k < ST; k++) {
-        const y = k === 0 ? .05 : k * SH + .1;
-        for (let x = .1; x < len; x += .14) B.box(M.grille, .03, 1.0, .03, x, y + .5, 0);
-        B.box(M.grille, len, .06, .06, len / 2, y + 1.02, 0); B.box(M.grille, len, .05, .05, len / 2, y + .1, 0);
+    // push frame on the road face: local x runs along +z from zB, local +z points out to the road
+    const along = (z0, z1, fn) => { B.push(X0, 0, z1, -Math.PI / 2); fn(z0 - z1); B.pop(); };
+    const railing = (x0, x1, y, z) => {
+      for (let x = x0 + .07; x < x1; x += .14) B.box(M.grille, .03, .95, .03, x, y + .5, z);
+      B.box(M.grille, x1 - x0, .06, .07, (x0 + x1) / 2, y + 1.0, z); B.box(M.grille, x1 - x0, .05, .05, (x0 + x1) / 2, y + .08, z);
+    };
+    // five balcony bays
+    const [cA, cB] = RS.central, bays = 5, OUT = 1.8;
+    along(cA, cB, L => {
+      const bw = L / bays;
+      for (let k = 0; k < ST; k++) for (let i = 0; i < bays; i++) {
+        const x0 = i * bw;
+        if (k < 3) { ribbon(x0 + .45, k * SH + .9, .05, bw - 1.9, 1.6); B.box(M.door, .95, 2.2, .05, x0 + bw - .85, k * SH + 1.1, .03); }
+        else ribbon(x0 + .25, k * SH + .55, OUT + .02, bw - .5, 2.2);   // glazed top floor, out at the fascia line
+        if (k < 3) railing(x0 + .2, x0 + bw - .2, k ? k * SH : .3, OUT - .1);
       }
-      B.box(m.trim, len + .1, AT + .3, .3, len / 2, H + .3 + (AT - .3) / 2, -.1);
-      B.box(m.trimDark, len + .1, .12, .34, len / 2, H + .18, -.1);
-      B.pop();
-    }
+      B.box(m.wall, L, SH, .3, L / 2, 3 * SH + SH / 2, OUT - .15);                 // top-floor wall
+      for (let k = 1; k <= 3; k++) {
+        B.box(m.trim, L, .32, OUT, L / 2, k * SH - .16, OUT / 2);                  // slabs
+        B.box(m.trim, L + .1, k === 3 ? 1.0 : .45, .22, L / 2, k * SH - (k === 3 ? .3 : .12), OUT + .02); // edge fascia
+      }
+      B.box(m.trim, L, .3, OUT, L / 2, .15, OUT / 2);                              // ground terrace
+      for (let i = 0; i <= bays; i++) B.box(m.trim, .34, 3 * SH, .34, i * bw, 1.5 * SH, OUT - .2); // slender columns
+      B.box(m.trimDark, L + .1, .1, .26, L / 2, 3 * SH - .82, OUT + .03);
+    });
+    // wing: two balcony bays next to the narrow tower
+    const [wA, wB] = RS.wingBal;
+    along(wA, wB, L => {
+      const bw = L / 2, O = 1.5;
+      for (let k = 0; k < ST; k++) for (let i = 0; i < 2; i++) {
+        ribbon(i * bw + .35, k * SH + .9, .05, bw - 1.6, 1.5); B.box(M.door, .9, 2.15, .05, i * bw + bw - .7, k * SH + 1.08, .03);
+        railing(i * bw + .25, (i + 1) * bw - .25, k ? k * SH : .3, O - .1);
+      }
+      for (let k = 1; k <= ST; k++) B.box(m.trim, L, .32, O, L / 2, k * SH - .16, O / 2);
+      B.box(m.trim, L, .3, O, L / 2, .15, O / 2);
+      for (let i = 0; i <= 2; i++) B.box(m.trim, .4, H, .4, i * bw, H / 2, O - .2);
+    });
+    // wing: big white panels and small dark windows (IMG_3843, right)
+    along(RS.wingPanels[0], RS.wingPanels[1], L => {
+      for (let k = 0; k < ST; k++) {
+        const y = k * SH + .6;
+        for (const x of [.5, 6.6]) { B.box(M.parapet, 3.4, 2.5, .06, L - x - 1.7, y + 1.25, .04); B.box(m.trimDark, 3.5, .05, .08, L - x - 1.7, y - .02, .05); }
+        if (k === 0) { B.box(M.door, 1.2, 2.4, .05, L - 4.9, 1.2, .03); B.box(M.vglass, .9, .5, .02, L - 2.9, 1.7, .04); }
+        else small(L - 5.3, k * SH + 1.2, .05, .9);
+        small(L - .2 - .9, k * SH + 1.5, .05, .7);
+      }
+      for (let k = 1; k < ST; k++) B.box(m.trim, L, .4, .2, L / 2, k * SH - .15, .1);
+      for (const x of [0, L - 3.9]) B.box(m.trim, .4, H, .2, x + .2, H / 2, .1);
+    });
   }
 
   // ---------- small wing beyond the front-right tower ----------
@@ -216,7 +239,7 @@ export function buildAuditorium(M) {
 
   // ---------- side (+x) and back facades: plain rows of windows ----------
   B.push(X1 + 6.5, 0, -3.2, Math.PI / 2);
-  for (let k = 0; k < ST; k++) for (let i = 0; i < 6; i++) windowUnit(B, dk, 1.5 + i * 4.8, k * SH + 1.0, .06, 2.4, 1.6, { cols: 3 });
+  for (let k = 0; k < ST; k++) for (let i = 0; i < 10; i++) windowUnit(B, dk, 1.5 + i * 4.8, k * SH + 1.0, .06, 2.4, 1.6, { cols: 3 });
   B.pop();
   B.push(X1 + 6.5, 0, -D, Math.PI);
   for (let k = 0; k < ST; k++) for (let i = 0; i < 8; i++) windowUnit(B, dk, 2.2 + i * 5.2, k * SH + 1.0, .06, 2.4, 1.6, { cols: 3 });
@@ -241,9 +264,13 @@ export function buildAuditorium(M) {
     B.cyl(m.trimDark, r + .02, r + .02, .3, x, .15, z, 40);
   };
   const rowsFront = [[1.0, 1.9], [SH + .9, 1.9], [2 * SH + .9, 1.9], [3 * SH + .6, 2.6]];
-  const rowsSide = [[SH + .7, 2.2], [2 * SH + .7, 2.2], [3 * SH + .5, 2.6], [.9, 1.8]];
+  // wide tower: a big panel row on the first floor, shorter rows on the others, top level with the eave
+  const rowsWide = [[.8, 1.2], [SH + .5, 2.1], [2 * SH + .9, 1.3], [3 * SH + .9, 1.3]];
+  // narrow tower: two short rows per floor, rising above the eave
+  const rowsNarrow = []; for (let k = 0; k < ST; k++) rowsNarrow.push([k * SH + .5, 1.05], [k * SH + 2.05, 1.05]); rowsNarrow.push([H + .5, 1.05]);
   tower(X1 + 1.2, -1.2, 2.9, H, AT + 1.3, rowsFront);
-  for (const z of TZ) tower(TXC, z, TR, H, AT + 2.6, rowsSide);
+  tower(X0 - .6, RS.wide, 3.0, H, AT - .2, rowsWide);
+  tower(X0 - .9, RS.narrow, 2.7, H, AT + 1.6, rowsNarrow);
 
   const group = B.build();
 
@@ -252,14 +279,9 @@ export function buildAuditorium(M) {
   const fname = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.55), new THREE.MeshStandardMaterial({ map: textTexture([{ text: 'G. M. AFETI', size: 118, y: 72 }, { text: 'AUDITORIUM', size: 118, y: 196 }], { w: 1024, h: 256, color: blue }), transparent: true, roughness: .5 }));
   fname.position.set(.5, 2 * SH + 1.0, 4.63); group.add(fname);
   {
-    const zA = TZ[0] - TR + .3, zB = TZ[1] + TR - .3, zM = (zA + zB) / 2, edge = [[X0 - 1.2, zA], [X0 - 3.6, zM], [X0 - 1.2, zB]];
-    const words = ['AUDITORIUM', 'G. M. AFETI'];  // reads back-to-front from the road
-    for (let s = 0; s < 2; s++) {
-      const [ax, az] = edge[s], [bx, bz] = edge[s + 1], ang = Math.atan2(bz - az, bx - ax), len = Math.hypot(bx - ax, bz - az);
-      const t = new THREE.Mesh(new THREE.PlaneGeometry(len * .62, .85), new THREE.MeshStandardMaterial({ map: textTexture([{ text: words[s], size: 100, y: 64 }], { w: 1024, h: 128, color: blue }), transparent: true, roughness: .5 }));
-      t.position.set((ax + bx) / 2, H + .3 + AT / 2 - .05, (az + bz) / 2); t.rotation.y = -ang + Math.PI;
-      t.position.x += Math.sin(ang) * .28; t.position.z -= Math.cos(ang) * .28; group.add(t);
-    }
+    // one line of blue capitals on the top fascia of the balcony bays
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(13, 1.0), new THREE.MeshStandardMaterial({ map: textTexture([{ text: 'G. M. AFETI AUDITORIUM', size: 92, y: 64 }], { w: 1400, h: 128, color: blue }), transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 }));
+    t.position.set(X0 - 2.0, 3 * SH - .3, (RS.central[0] + RS.central[1]) / 2); t.rotation.y = -Math.PI / 2; group.add(t);
   }
   // HTU crest sign on the lawn to the left of the entrance
   const crestTex = textTexture([{ text: 'HTU', size: 150, y: 270 }], { w: 512, h: 512, color: '#ffffff' });
