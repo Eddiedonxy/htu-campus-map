@@ -52,7 +52,16 @@
     <div class="x-floors" id="xFloors" role="tablist" aria-label="Floors"></div>
   </div>
   <div id="xMini" class="x-mini" aria-hidden="true"></div>
-  <p class="x-hint" id="xHint">Drag to look around · tap a room</p>
+  <p class="x-hint" id="xHint">Tap a room · change floor at the top</p>
+</div>
+<div id="inside" class="inside" hidden>
+  <div id="inCanvas" class="in-canvas"></div>
+  <div class="in-bar">
+    <button class="btn x-back" id="inBack"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg> Back</button>
+    <div class="in-title"><b id="inName"></b><span id="inSub"></span></div>
+  </div>
+  <div class="in-views" id="inViews" role="tablist" aria-label="Views"></div>
+  <p class="x-hint in-hint">Drag to look around</p>
 </div>
 <div id="tip" class="tip" hidden></div>
 
