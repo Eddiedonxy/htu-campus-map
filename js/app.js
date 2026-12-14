@@ -163,13 +163,15 @@ function renderBuilding() {
   const title = b.name || 'Unnamed building';
   const target = r ? `<div class="target"><span class="code">${esc(r.code)}</span><span class="where"><b>${esc(floorName(r.floor))}</b>${esc(r.name || 'Room')}${r.capacity ? ` · ${esc(r.capacity)} seats` : ''}</span></div>` : '';
   const xpMode = !!xp && isPhone();
+  const steps = r && xp?.building === b && xp.ctl.steps ? xp.ctl.steps(r) : [];
+  const way = steps.length ? `<ol class="way">${steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '';
   showPanel(`
-    ${xpMode ? target + (r && b.center ? `<button class="btn gold big" id="dir2">${ICON.walk} Take me there</button>` : '') : ''}
+    ${xpMode ? target + way + (r && b.center ? `<button class="btn gold big" id="dir2">${ICON.walk} Take me there</button>` : '') : ''}
     ${b.photo ? `<div class="hero" style="background-image:url('${esc(b.photo)}')"></div>` : ''}
     <button class="btn ghost" id="back">${ICON.back} Back</button>
     <p class="eyebrow" style="margin-top:12px">${esc(CATEGORY[b.category] || 'Building')}${b.curated && !b.id.startsWith('osm') ? ` · Code ${esc(b.id)}` : ''}</p>
     <h1 class="title">${esc(title)}</h1>
-    ${xpMode ? '' : target}
+    ${xpMode ? '' : target + way}
     ${b.sample ? `<p class="note sample">${esc(b.note)}</p>` : (!b.verified && b.note ? `<p class="note">${esc(b.note)}</p>` : '')}
     ${!b.name ? `<p class="note">This building has no name on the map yet. Building ID for the data sheet: <b>osm ${esc(b.osm_id)}</b></p>` : ''}
     ${b.description ? `<p>${esc(b.description)}</p>` : ''}
