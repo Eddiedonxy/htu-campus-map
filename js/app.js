@@ -1,6 +1,6 @@
 import { loadCampus, buildModel, search, floorName, CATEGORY, norm } from './data.js';
 import { createCampus, PLACES, FOOTPRINTS, route } from './campus3d.js';
-import { INTERIORS } from './interior.js';
+import { interiorFor } from './interior.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -58,15 +58,35 @@ function home() {
     <h1 class="title">Find your classroom</h1>
     <p class="lead">Type a room like <b>V21</b> or a building name. We’ll fly you there in 3D, open the building floor by floor and show you the walk.</p>
     <div class="chips">${named.slice(0, 8).map(b => `<button class="chip" data-b="${esc(b.id)}">${esc(b.name.replace(' (sample)', ''))}</button>`).join('')}</div>
-    <div class="row"><button class="btn primary" id="tryV21">Try “V21”</button><button class="btn" id="seeAll">All buildings</button></div>
+    <div class="row"><button class="btn primary" id="tryV21">Try “V21”</button><button class="btn" id="seeRooms">All rooms</button><button class="btn" id="seeAll">All buildings</button></div>
     ${footer()}`, { peek: true });
   body.querySelectorAll('[data-b]').forEach(x => x.onclick = () => openBuilding(byKey(x.dataset.b), { fly: true }));
   $('#tryV21').onclick = () => { $('#q').value = 'V21'; go('V21'); };
   $('#seeAll').onclick = directory;
+  $('#seeRooms').onclick = allRooms;
 }
 
 function footer() {
   return `<p class="foot">Our own 3D model of campus, built from students’ photos. This first draft covers the main gate, V Block, the auditorium and the field; more of campus is added one building at a time.</p>`;
+}
+
+const ROOM_KIND = { classroom: 'Lecture room', lab: 'Lab', office: 'Office', toilet: 'Washroom', hall: 'Hall', library: 'Library' };
+function allRooms() {
+  stopOrbit(); closeExplorer(); state.building = state.room = null; select(null); setURL();
+  const withRooms = model.buildings.filter(b => b.rooms.length);
+  showPanel(`
+    <button class="btn ghost" id="back">${ICON.back} Back</button>
+    <h1 class="title" style="margin-top:12px">All rooms</h1>
+    <p class="lead">Tap a room to fly to it. The building opens on its floor and shows you the walk.</p>
+    ${withRooms.map(b => {
+      const floors = [...new Set(b.rooms.map(r => r.floor))].sort((x, y) => x - y);
+      return `<p class="sect">${esc(b.name)}</p>` + floors.map(f => `<p class="sub-sect">${esc(floorName(f))}</p><ul class="rgrid">${b.rooms.filter(r => r.floor === f).map(r => `
+        <li><button data-b="${esc(b.id)}" data-r="${esc(r.code)}" class="${r.type === 'toilet' ? 'quiet' : ''}"><b>${esc(r.code)}</b><span>${esc(ROOM_KIND[r.type] || r.name || r.type)}</span></button></li>`).join('')}</ul>`).join('');
+    }).join('')}
+    <p class="muted">Only V21 is checked so far; the other V Block rooms are a sample until the classroom videos come in.</p>
+    ${footer()}`);
+  $('#back').onclick = home;
+  body.querySelectorAll('[data-r]').forEach(x => x.onclick = () => { const b = byKey(x.dataset.b); const r = b.rooms.find(y => y.code === x.dataset.r); $('#q').value = r.code; openBuilding(b, { fly: true, room: r }); });
 }
 
 function directory() {
@@ -169,7 +189,9 @@ function renderBuilding() {
   const b = state.building, r = state.room;
   const floors = [...new Set(b.rooms.map(x => x.floor))].sort((a, c) => a - c);
   const title = b.name || 'Unnamed building';
-  const target = r ? `<div class="target"><span class="code">${esc(r.code)}</span><span class="where"><b>${esc(floorName(r.floor))}</b>${esc(r.name || 'Room')}${r.capacity ? ` · ${esc(r.capacity)} seats` : ''}</span></div>` : '';
+  const inner = interiorFor(b, r);
+  const target = r ? `<div class="target"><span class="code">${esc(r.code)}</span><span class="where"><b>${esc(floorName(r.floor))}</b>${esc(r.name || 'Room')}${r.capacity ? ` · ${esc(r.capacity)} seats` : ''}</span></div>
+    <dl class="rfacts"><div><dt>Floor</dt><dd>${esc(floorName(r.floor).replace(' floor', ''))}</dd></div><div><dt>Type</dt><dd>${esc(ROOM_KIND[r.type] || r.type)}</dd></div><div><dt>${r.capacity ? 'Seats' : 'Status'}</dt><dd>${r.capacity ? esc(r.capacity) : (r.note === 'sample' ? 'Sample' : 'Checked')}</dd></div></dl>` : '';
   const xpMode = !!xp && isPhone();
   const steps = r && xp?.building === b && xp.ctl.steps ? xp.ctl.steps(r) : [];
   const way = steps.length ? `<ol class="way">${steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '';
@@ -184,7 +206,7 @@ function renderBuilding() {
     ${!b.name ? `<p class="note">This building has no name on the map yet. Building ID for the data sheet: <b>osm ${esc(b.osm_id)}</b></p>` : ''}
     ${b.description ? `<p>${esc(b.description)}</p>` : ''}
     ${b.rooms.length && !xp ? `<button class="explore-cta" id="explore"><svg viewBox="0 0 36 36"><path d="M18 4 32 11 18 18 4 11z"/><path d="M4 18l14 7 14-7"/><path d="M4 25l14 7 14-7"/></svg><span>Explore inside in 3D<small>Floors open up so you can see every room</small></span></button>` : ''}
-    ${r && INTERIORS[b.id + '/' + r.code] ? `<button class="inside-cta" id="insideBtn"><svg viewBox="0 0 32 32"><path d="M6 28V6h14v22"/><path d="M20 6l6 3v19"/><path d="M15 17v2"/><path d="M3 28h26"/></svg><span>Step inside ${esc(r.code)}<small>See the room as it really looks, from our photos</small></span></button>` : ''}
+    ${r && inner ? `<button class="inside-cta" id="insideBtn"><svg viewBox="0 0 32 32"><path d="M6 28V6h14v22"/><path d="M20 6l6 3v19"/><path d="M15 17v2"/><path d="M3 28h26"/></svg><span>Step inside ${esc(r.code)}<small>${inner.real ? 'See the room as it really looks, from our photos' : 'Look around in 3D · same layout as V21 until this room is filmed'}</small></span></button>` : ''}
     ${r && b.center && !xpMode ? `<button class="btn gold big" id="dir">${ICON.walk} Take me there</button>` : ''}
     <div class="row">
       ${!r && b.center ? `<button class="btn primary" id="dir">${ICON.walk} Directions</button>` : ''}
@@ -208,7 +230,7 @@ function renderBuilding() {
   $('#share').onclick = share;
   for (const id of ['#dir', '#dir2']) { const d = $(id); if (d) d.onclick = () => { closeExplorer(); panel.classList.remove('peek'); directions(b); }; }
   const x = $('#explore'); if (x) x.onclick = () => openExplorer(b, state.room);
-  const ins = $("#insideBtn"); if (ins) ins.onclick = () => openInside(b.id + '/' + r.code);
+  const ins = $("#insideBtn"); if (ins) ins.onclick = () => openInside(inner);
   body.querySelectorAll('.floor-tab').forEach(t => t.onclick = () => { state.floor = Number(t.dataset.f); renderFloor(); if (xp) { xp.ctl.showFloor(state.floor); markFloor(state.floor); } });
   if (b.rooms.length) renderFloor();
 }
@@ -221,11 +243,11 @@ function walkingFromCentre(b) {
 
 // ---------------- inside views (photo-built rooms) ----------------
 let inside = null;
-async function openInside(key) {
-  if (inside) return;
+async function openInside(info) {
+  if (inside || !info) return; const key = info.key;
   const el = $('#inside'); el.hidden = false; document.body.classList.add('in-open');
   const { createInterior } = await import('./interior.js');
-  inside = createInterior($('#inCanvas'), key);
+  inside = createInterior($('#inCanvas'), info);
   $('#inName').textContent = inside.info.title; $('#inSub').textContent = inside.info.sub;
   const bar = $('#inViews');
   bar.innerHTML = inside.views.map(v => `<button role="tab" data-v="${v.id}" aria-selected="${v.id === inside.start}">${esc(v.label)}</button>`).join('');
@@ -370,6 +392,9 @@ function initControls() {
   tb.setAttribute('aria-pressed', 'false');
   tb.onclick = () => { state.top = !state.top; tb.setAttribute('aria-pressed', String(state.top)); scene.setTopDown(state.top); };
   $('#btnList').onclick = directory;
+  $('#btnRooms').onclick = allRooms;
+  // first visit: say how to move the map, then fade
+  if (!localStorage.getItem('htu-hint')) { const h = $('#moveHint'); h.hidden = false; const off = () => { h.classList.add('gone'); localStorage.setItem('htu-hint', '1'); setTimeout(() => h.hidden = true, 600); }; setTimeout(off, 7000); $('#map').addEventListener('pointerdown', () => setTimeout(off, 1500), { once: true }); }
 }
 
 // ---------------- boot ----------------
@@ -385,7 +410,7 @@ function initControls() {
   const insideQ = p.get('inside');
   const roomQ = p.get('room') || insideQ, bQ = p.get('b');
   const hit = roomQ ? search(model, roomQ).find(r => r.kind === 'room' && norm(r.room.code) === norm(roomQ)) : null;
-  if (hit) { q.value = hit.room.code; openBuilding(hit.building, { fly: !insideQ, room: hit.room }); if (insideQ && INTERIORS[hit.building.id + '/' + hit.room.code]) openInside(hit.building.id + '/' + hit.room.code); }
+  if (hit) { q.value = hit.room.code; openBuilding(hit.building, { fly: !insideQ, room: hit.room }); if (insideQ) openInside(interiorFor(hit.building, hit.room)); }
   else if (bQ && byKey(bQ)) openBuilding(byKey(bQ), { fly: true });
   else {
     home();

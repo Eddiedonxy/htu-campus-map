@@ -17,6 +17,17 @@ import { Builder, textTexture } from './models/kit.js';
 export const INTERIORS = {
   'V/V21': { title: 'V21', sub: 'Lecture room · Second floor, V Block (Asogli Complex)' },
 };
+const FLOORS = ['Ground floor', 'First floor', 'Second floor', 'Third floor'];
+// Which rooms can be entered. V21 is built from photos; the other V Block lecture rooms reuse
+// its layout (same block, same build) and say so, until each one is filmed.
+export function interiorFor(b, r) {
+  if (!b || !r) return null;
+  const key = b.id + '/' + r.code;
+  if (INTERIORS[key]) return { key, code: r.code, ...INTERIORS[key], real: true };
+  if (b.id === 'V' && (r.type === 'classroom' || r.type === 'lab'))
+    return { key, code: r.code, title: r.code, sub: `${r.name || 'Lecture room'} · ${FLOORS[r.floor] || 'Floor ' + r.floor}, V Block · layout like V21`, real: false };
+  return null;
+}
 
 // deterministic random so the room looks the same on every visit
 let seed = 21; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -43,7 +54,7 @@ const meshTex = () => canvasTex(64, 64, (g, w, h) => {
   for (let i = 0; i <= 64; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
 }, [8, 6]);
 
-function buildV21() {
+function buildV21(code = 'V21') {
   const B = new Builder();
   const L = 19.5, W = 9.4, CH = 3.15, BAY = 6.5, CW = 2.4;   // room length, width, ceiling, bay, corridor width
   const M = {
@@ -222,7 +233,7 @@ function buildV21() {
   }
   const group = B.build({ shadows: false });
   // room number plate over the door, and stencilled desk numbers
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(.5, .2), new THREE.MeshStandardMaterial({ map: textTexture([{ text: 'V21', size: 150, y: 110 }], { w: 512, h: 220, color: '#1b1b1b' }), transparent: true, roughness: .5 }));
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(.5, .2), new THREE.MeshStandardMaterial({ map: textTexture([{ text: code, size: 150, y: 110 }], { w: 512, h: 220, color: '#1b1b1b' }), transparent: true, roughness: .5 }));
   plate.position.set(1.2, 2.32, -.23); plate.rotation.y = Math.PI; group.add(plate);
   const plateBack = new THREE.Mesh(new THREE.BoxGeometry(.54, .24, .02), M.frame); plateBack.position.set(1.2, 2.32, -.215); group.add(plateBack);
   for (const [x, z, rot, txt] of labels) {
@@ -244,8 +255,8 @@ function buildV21() {
   };
 }
 
-export function createInterior(host, key) {
-  if (!INTERIORS[key]) throw new Error('No inside view for ' + key);
+export function createInterior(host, info) {
+  if (!info) throw new Error('No inside view');
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -256,7 +267,7 @@ export function createInterior(host, key) {
   scene.add(new THREE.HemisphereLight(0xfff3d6, 0x8c7a58, 1.1));
   const sun = new THREE.DirectionalLight(0xfff0d2, 1.4); sun.position.set(8, 6, 20); scene.add(sun);
   const fill = new THREE.DirectionalLight(0xf6f1e4, .5); fill.position.set(4, 4, -20); scene.add(fill);
-  const room = buildV21(); scene.add(room.group);
+  const room = buildV21(info.code); scene.add(room.group);
   for (let x = 2; x < room.L; x += 6.5) { const p = new THREE.PointLight(0xfff6e0, 1.2, 9, 1.6); p.position.set(x, 2.8, room.W / 2); scene.add(p); }
 
   const camera = new THREE.PerspectiveCamera(68, 1, .05, 200);
@@ -277,9 +288,16 @@ export function createInterior(host, key) {
   el.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch }; anim = null; el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing'; });
   el.addEventListener('pointermove', e => { if (!drag) return; const k = 2.4 / Math.max(300, el.clientHeight); yaw = drag.yaw + (e.clientX - drag.x) * k; pitch = Math.max(-1.1, Math.min(1.1, drag.pitch + (e.clientY - drag.y) * k)); });
   const end = () => { drag = null; el.style.cursor = 'grab'; };
+  // zoom: mouse wheel or two-finger pinch narrows the field of view
+  let zoom = 1; const pts = new Map(); let pinch0 = 0, zoom0 = 1;
+  el.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(2.2, Math.max(1, zoom * Math.exp(-e.deltaY * .0015))); resize(); }, { passive: false });
+  el.addEventListener('pointerdown', e => { pts.set(e.pointerId, e); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); zoom0 = zoom; drag = null; } });
+  el.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e); if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()]; zoom = Math.min(2.2, Math.max(1, zoom0 * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch0)); resize(); } });
+  const lift = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; };
+  el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lift);
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 
-  function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 78 : 66; camera.updateProjectionMatrix(); }
+  function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.fov = (w < h ? 78 : 66) / (typeof zoom === 'number' ? zoom : 1); camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
   go(room.start, true);
   let raf, last = performance.now(), alive = true;
@@ -299,7 +317,7 @@ export function createInterior(host, key) {
   raf = requestAnimationFrame(frame);
   return {
     views: Object.entries(room.views).map(([id, v]) => ({ id, label: v.label })),
-    start: room.start, go, info: INTERIORS[key],
+    start: room.start, go, info,
     dispose() { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', resize); renderer.dispose(); renderer.forceContextLoss?.(); el.remove(); },
   };
 }

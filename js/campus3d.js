@@ -25,17 +25,20 @@ import { ShaderPass } from '../vendor/three/jsm/postprocessing/ShaderPass.js';
 
 // Final look: gentle filmic contrast, warm highlights, cool shadows and a soft vignette.
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null } },
+  uniforms: { tDiffuse: { value: null }, resolution: { value: new THREE.Vector2(1, 1) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 resolution; varying vec2 vUv;
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec2 px = 1.0 / resolution;
+      vec3 blur = (texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb) * 0.25;
+      c = clamp(c + (c - blur) * 0.45, 0.0, 1.0);                  // crisp edges
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(l), c, 1.06);                                  // a touch more colour
       c = mix(c, c * c * (3.0 - 2.0 * c), 0.18);                  // soft S-curve
       c += vec3(0.018, 0.008, -0.012) * smoothstep(0.45, 1.0, l);  // warm highlights
       c += vec3(-0.008, 0.0, 0.014) * (1.0 - smoothstep(0.0, 0.4, l)); // cool shadows
-      vec2 d = vUv - 0.5; c *= 1.0 - 0.22 * smoothstep(0.35, 0.95, length(d * vec2(1.25, 1.0)));
+      vec2 d = vUv - 0.5; c *= 1.0 - 0.12 * smoothstep(0.4, 1.0, length(d * vec2(1.25, 1.0)));
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -278,7 +281,13 @@ export function createCampus({ host, onPick, onHover }) {
 
   // ---------- buildings ----------
   const buildings = new Map();
-  function building(id, obj) { obj.userData.bid = id; scene.add(obj); buildings.set(id, { group: obj }); return obj; }
+  // fine architectural line work along the main edges of each modelled building
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x4a3a2c, transparent: true, opacity: .2, depthWrite: false });
+  function outline(obj) {
+    const meshes = []; obj.traverse(o => { if (o.isMesh && !o.material.transparent && o.geometry.attributes.position.count < 400000) meshes.push(o); });
+    for (const m of meshes) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 32), lineMat); e.raycast = () => {}; m.add(e); }
+  }
+  function building(id, obj) { obj.userData.bid = id; outline(obj); scene.add(obj); buildings.set(id, { group: obj }); return obj; }
 
   const gate = buildGate(M); gate.position.set(-4.35, 0, 0); building('GATE', gate);
   const v = buildVBlock(M); v.position.set(17.4, 0, -13.8); v.rotation.y = -Math.PI / 2; building('V', v);   // front face and ends on the OpenStreetMap outline of V Block
@@ -309,7 +318,7 @@ export function createCampus({ host, onPick, onHover }) {
   });
 
   // ---------- ambient occlusion (desktop only, phones render directly) ----------
-  let composer = null, aoPass = null;
+  let composer = null, aoPass = null, gradePass = null;
   if (!phone() && !new URLSearchParams(location.search).has('noao')) {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
@@ -325,7 +334,7 @@ export function createCampus({ host, onPick, onHover }) {
     };
     composer.addPass(aoPass);
     composer.addPass(new OutputPass());
-    composer.addPass(new ShaderPass(GradeShader));
+    gradePass = new ShaderPass(GradeShader); composer.addPass(gradePass);
   }
   const render = () => composer ? composer.render() : renderer.render(scene, camera);
 
@@ -463,7 +472,7 @@ export function createCampus({ host, onPick, onHover }) {
   const onResize = () => {
     const w = W(), h = H(); camera.aspect = w / h;
     if (w > 760) camera.setViewOffset(w, h, -212, 0, w, h); else camera.setViewOffset(w, h, 0, Math.round(h * .14), w, h);
-    camera.updateProjectionMatrix(); renderer.setSize(w, h); composer?.setSize(w, h);
+    camera.updateProjectionMatrix(); renderer.setSize(w, h); composer?.setSize(w, h); gradePass?.uniforms.resolution.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
   };
   onResize();
   addEventListener('resize', onResize);

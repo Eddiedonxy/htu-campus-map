@@ -218,3 +218,19 @@ body.x-open .fab-col{display:none}
 .explorer.inplace .x-canvas,.explorer.inplace .x-mini{display:none}
 .explorer.inplace .x-bar,.explorer.inplace .x-hint{pointer-events:auto}
 .cut-labels{z-index:2}
+
+/* room card facts, all-rooms grid, first-visit hint */
+.rfacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.rfacts div{background:#f6efe2;border-radius:12px;padding:8px 10px}
+.rfacts dt{font-size:12px;color:#7a6b55}
+.rfacts dd{margin:2px 0 0;font-weight:700;font-size:15px;color:#2a1d14}
+.sub-sect{margin:10px 0 6px;font-size:13px;font-weight:600;color:#7a6b55}
+.rgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.rgrid button{width:100%;min-height:58px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:8px 12px;border:1px solid #eadfcd;border-radius:14px;background:#fff;text-align:left;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s}
+.rgrid button b{font-size:18px;color:#6e1423}
+.rgrid button span{font-size:12px;color:#7a6b55}
+.rgrid button:hover,.rgrid button:focus-visible{border-color:#f3b61f;box-shadow:0 4px 14px #0001;transform:translateY(-1px)}
+.rgrid button.quiet b{color:#8a7a66}
+.move-hint{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;margin:0;padding:9px 16px;border-radius:999px;background:#2a1d14d9;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none;transition:opacity .5s}
+.move-hint.gone{opacity:0}
+@media (max-width:760px){.move-hint{bottom:auto;top:132px;font-size:12px;white-space:normal;width:max-content;max-width:88vw;text-align:center}}
