@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6d1a2a">
+<title>HTU satellite map</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236d1a2a'/%3E%3Cpath d='M32 12c-8.3 0-15 6.5-15 14.6C17 37.5 32 52 32 52s15-14.5 15-25.4C47 18.5 40.3 12 32 12z' fill='%23f3b61f'/%3E%3Ccircle cx='32' cy='27' r='6' fill='%236d1a2a'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+  :root{--wine:#6d1a2a;--gold:#f3b61f;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#1d1d1f;color:#1d1a1f}
+  [hidden]{display:none!important}
+  #map{position:fixed;inset:0;background:#2a2c2e}
+  .bar{position:fixed;z-index:1000;top:calc(12px + var(--sat));left:12px;right:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none}
+  .bar>*{pointer-events:auto}
+  .pill{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 15px;border:0;border-radius:14px;background:#fff;color:#1d1a1f;font:700 14.5px/1 inherit;font-family:inherit;box-shadow:0 6px 20px rgba(0,0,0,.25);text-decoration:none;cursor:pointer;white-space:nowrap}
+  .pill svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .title{background:var(--wine);color:#fff}.title b{color:var(--gold)}
+  .layers{position:fixed;z-index:1000;right:12px;top:calc(68px + var(--sat));display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:16px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  .layers button{border:0;background:transparent;border-radius:11px;padding:9px 12px;font:700 13px/1.15 inherit;font-family:inherit;text-align:left;cursor:pointer;color:#1d1a1f}
+  .layers button small{display:block;font-weight:500;font-size:11px;color:#6b6460}
+  .layers button[aria-pressed=true]{background:var(--wine);color:#fff}.layers button[aria-pressed=true] small{color:#f1d9de}
+  .layers button:disabled{opacity:.38;cursor:default}
+  .dock{position:fixed;z-index:1000;left:12px;right:12px;bottom:calc(16px + var(--sab));display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .gold{background:var(--gold);color:#2b1e00}
+  .toast{position:fixed;z-index:1001;left:50%;transform:translateX(-50%);bottom:calc(76px + var(--sab));background:rgba(23,20,26,.9);color:#fff;font-size:13.5px;font-weight:600;padding:10px 14px;border-radius:12px;max-width:92vw;text-align:center}
+  .info{position:fixed;z-index:1000;left:12px;bottom:calc(76px + var(--sab));background:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13.5px;font-weight:600}
+  .info b{font-size:17px;color:var(--wine)}
+  .leaflet-control-attribution{font-size:10px}
+  .me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35),0 2px 6px rgba(0,0,0,.4)}
+  .pin{background:var(--wine);color:#fff;font:800 12px/1 'Plus Jakarta Sans',sans-serif;padding:6px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.4);border:2px solid #fff;transform:translate(-50%,-50%);display:inline-block}
+  @media(max-width:560px){.layers{top:auto;bottom:calc(76px + var(--sab));flex-direction:row;flex-wrap:wrap;left:12px;right:12px;justify-content:center}.layers button small{display:none}.info{bottom:calc(140px + var(--sab))}.toast{bottom:calc(140px + var(--sab))}.leaflet-control-zoom{display:none}}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Satellite map of Ho Technical University"></div>
+<div class="bar">
+  <a class="pill" href="./" aria-label="Back to the 3D campus map"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>3D map</a>
+  <span class="pill title"><b>HTU</b>&nbsp;satellite map</span>
+</div>
+<div class="layers" id="layers" role="group" aria-label="Imagery"></div>
+<div class="info" id="info" hidden></div>
+<div class="dock">
+  <button class="pill" id="me" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>My location</button>
+  <button class="pill gold" id="walk" type="button"><svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="M9 21l2-6 3 3v3M7 12l3-4 4 1 2 3M11 15l-1-4"/></svg>Walk to HTU</button>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script type="module">
+import { KEYS } from './js/map-keys.js';
+const $ = s => document.querySelector(s);
+// Main gate of HTU, from the GPS in DNY's walk video (4 decimals, about ±10 m)
+const GATE = [6.5923, 0.4702];
+const CAMPUS = [6.5917, 0.4694];
+
+// Imagery, best first. If one fails to load, the next one takes over by itself.
+const SOURCES = [
+  { id: 'esri', name: 'Esri satellite', note: 'Sharpest, default',
+    url: KEYS.esri ? `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=${KEYS.esri}` : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    opt: { maxNativeZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' } },
+  { id: 'maptiler', name: 'MapTiler satellite', note: 'Backup imagery', need: 'maptiler',
+    url: `https://api.maptiler.com/maps/satellite/{z}/{x}/{y}.jpg?key=${KEYS.maptiler}`,
+    opt: { tileSize: 512, zoomOffset: -1, maxNativeZoom: 20, attribution: '© MapTiler © OpenStreetMap contributors' } },
+  { id: 's2', name: 'Sentinel-2', note: 'Backup, wide view only',
+    url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg',
+    opt: { maxNativeZoom: 15, attribution: 'Sentinel-2 cloudless https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2023)' } },
+  { id: 'osm', name: 'Street map', note: 'Roads and paths',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    opt: { maxNativeZoom: 19, attribution: '© OpenStreetMap contributors' } },
+].filter(s => !s.need || KEYS[s.need]);
+
+const map = L.map('map', { zoomControl: false, maxZoom: 20, minZoom: 4, attributionControl: true }).setView(CAMPUS, 17);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+const labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 19, maxZoom: 20, opacity: .9 });
+
+let active = null, layer = null, fails = 0, loaded = 0;
+function use(src, auto) {
+  if (layer) map.removeLayer(layer);
+  active = src; fails = 0; loaded = 0;
+  layer = L.tileLayer(src.url, { maxZoom: 20, ...src.opt }).addTo(map);
+  layer.on('tileload', () => loaded++);
+  layer.on('tileerror', () => {
+    // a whole layer failing (blocked, out of quota, no imagery) hands over to the next one
+    if (++fails >= 6 && loaded < 2) {
+      const next = SOURCES[SOURCES.indexOf(src) + 1];
+      if (next) { toast(`${src.name} didn't load, switched to ${next.name}.`); use(next, true); }
+    }
+  });
+  if (src.id === 'osm') map.removeLayer(labels); else labels.addTo(map);
+  document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === src.id)));
+}
+$('#layers').innerHTML = SOURCES.map(s => `<button type="button" data-id="${s.id}" aria-pressed="false">${s.name}<small>${s.note}</small></button>`).join('');
+$('#layers').onclick = e => { const b = e.target.closest('button'); if (b) use(SOURCES.find(s => s.id === b.dataset.id)); };
+use(SOURCES[0]);
+
+L.marker(GATE, { icon: L.divIcon({ className: '', html: '<span class="pin">HTU main gate</span>', iconSize: [0, 0] }), keyboard: false }).addTo(map);
+
+// ---- live location ----
+let me = null, ring = null, here = null, follow = true;
+map.on('locationfound', e => {
+  here = e.latlng;
+  if (!me) {
+    ring = L.circle(here, { radius: e.accuracy, color: '#1a73e8', weight: 1, opacity: .5, fillOpacity: .12, interactive: false }).addTo(map);
+    me = L.marker(here, { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), title: 'You are here' }).addTo(map);
+  } else { me.setLatLng(here); ring.setLatLng(here).setRadius(e.accuracy); }
+  if (follow) { map.setView(here, Math.max(map.getZoom(), 18)); follow = false; }
+  $('#info').hidden = false; $('#info').innerHTML = `GPS accurate to about <b>${Math.round(e.accuracy)} m</b>`;
+});
+map.on('locationerror', () => toast('Location is off. Allow location for this site to see where you are.'));
+const locate = () => map.locate({ watch: true, enableHighAccuracy: true, maximumAge: 5000 });
+$('#me').onclick = () => { follow = true; if (here) map.setView(here, 18); else locate(); };
+
+// ---- walking directions to the main gate ----
+let route = null;
+$('#walk').onclick = async () => {
+  const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${GATE.join(',')}&travelmode=walking`;
+  if (!KEYS.ors) { window.open(gmaps, '_blank', 'noopener'); return; }
+  if (!here) { toast('Finding you first…'); locate(); await new Promise(r => map.once('locationfound', r)); }
+  try {
+    const u = `https://api.openrouteservice.org/v2/directions/foot-walking?api_key=${encodeURIComponent(KEYS.ors)}&start=${here.lng},${here.lat}&end=${GATE[1]},${GATE[0]}`;
+    const j = await (await fetch(u)).json(), f = j.features?.[0];
+    if (!f) throw 0;
+    route?.remove();
+    route = L.geoJSON(f, { style: { color: '#f3b61f', weight: 7, opacity: .95, lineCap: 'round' } }).addTo(map);
+    map.fitBounds(route.getBounds(), { padding: [70, 70] });
+    const s = f.properties.summary;
+    $('#info').hidden = false; $('#info').innerHTML = `Walk to the gate: <b>${Math.round(s.duration / 60)} min</b> · ${(s.distance / 1000).toFixed(1)} km`;
+  } catch { toast('Directions are busy right now, opening Google Maps instead.'); window.open(gmaps, '_blank', 'noopener'); }
+};
+
+let tt;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 4000); }
+</script>
+</body>
+</html>
