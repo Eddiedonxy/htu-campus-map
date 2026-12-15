@@ -263,6 +263,21 @@ export function createCampus({ host, onPick, onHover }) {
   pav(30, 10, -48, -69);                           // forecourt at the auditorium front
   pav(6, 86, -48, -118, .065);                     // walkway across the field
   pav(3, 58, 5.8, -35);                            // brick walkway inside the V Block railing (IMG_3829)
+  pav(52, 24, 33, -72.4, .07);                     // brick car park at V Block's far end (IMG_3858/3859)
+  {
+    // cars parked nose-in along V Block's end face, and one in the lane (IMG_3858/3859)
+    const C = new Builder(), paint = [0x1c1d20, 0xb9bcc0, 0x3a3d42, 0x1f2124, 0x6e1b1f, 0x9aa3ad].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .35, metalness: .5 }));
+    const glass = new THREE.MeshStandardMaterial({ color: 0x23303a, roughness: .1, metalness: .6 }), tyre = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: .9 });
+    const car = (x, z, rot, m, L = 4.5) => {
+      C.push(x, 0, z, rot);
+      C.box(m, 1.75, .62, L, 0, .62, 0); C.box(m, 1.6, .5, L * .5, 0, 1.18, -.15); C.box(glass, 1.62, .4, L * .46, 0, 1.18, -.15);
+      for (const [wx, wz] of [[-.8, L * .32], [.8, L * .32], [-.8, -L * .32], [.8, -L * .32]]) C.box(tyre, .24, .62, .62, wx, .31, wz);
+      C.pop();
+    };
+    [[23, -63], [26.2, -63.2], [29.4, -63], [32.6, -63.1], [35.8, -63]].forEach(([x, z], i) => car(x, z, 0, paint[i]));
+    car(40.5, -66, 0, paint[5], 3.6);
+    scene.add(C.build());
+  }
   const lines = new Builder();
   for (let x = -57; x < -21; x += 2.7) { lines.box(M.fenceCap, .1, .02, 4.6, x, .075, -4.6); lines.box(M.fenceCap, .1, .02, 4.6, x, .075, -14.4); }
   for (let z = -10; z > -84; z -= 4) lines.box(M.fenceCap, .1, .02, 1.6, -16.05, .075, z);  // dashed centre line on the brick road
@@ -311,7 +326,7 @@ export function createCampus({ host, onPick, onHover }) {
   for (const x of [-31, -37, -59, -65]) shrubs.push([x, -67, .8]);
   for (let z = -14; z > -58; z -= 5) shrubs.push([-23, z, .7]);   // shrubs along the auditorium's road side
   addNature(scene, {
-    trees: [[26, -66, 1.2], [20, -72, 1], [30, -10, 1.1], [64, -40, 1], [-84, -30, 1.2], [-86, -62, 1.1], [-25, -125, 1.2], [-60, -150, 1.3], [-95, -110, 1.3], [-20, -150, 1.1], [-85, -150, 1.2], [-105, -75, 1.2], [64, -75, 1.1], [-35, 12, 1], [-60, 15, 1.1], [30, 15, 1.1]],
+    trees: [[8, -84, 1.2], [60, -66, 1.1], [30, -10, 1.1], [64, -40, 1], [-84, -30, 1.2], [-86, -62, 1.1], [-25, -125, 1.2], [-60, -150, 1.3], [-95, -110, 1.3], [-20, -150, 1.1], [-85, -150, 1.2], [-105, -75, 1.2], [64, -75, 1.1], [-35, 12, 1], [-60, 15, 1.1], [30, 15, 1.1]],
     palms: [[-34, -67, 1], [-63, -67, .9], [9, -18, .7], [9, -38, .75], [-16, -20, .85]],
     shrubs,
     flowers: [[8.4, -24], [8.4, -50], [-34, -66], [-62, -66]],

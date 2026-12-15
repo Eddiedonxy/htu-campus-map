@@ -73,6 +73,8 @@ export function buildVBlock(M) {
           holes.push({ x: x0 + .8, y: .9, w: bw - 1.6, h: 1.45 }); fills.push(['louvre', x0 + .8, y0 + .9, bw - 1.6, 1.45]);
         } else if (kind === 'grille') {
           holes.push({ x: x0 + .8, y: .8, w: bw - 1.6, h: 1.6 }); fills.push(['grille', x0 + .8, y0 + .8, bw - 1.6, 1.6]);
+        } else if (kind === 'fence') {
+          holes.push({ x: x0 + .35, y: .02, w: bw - .7, h: SH - .7 });
         } else if (kind === 'door') {
           holes.push({ x: x0 + bw / 2 - .5, y: .02, w: 1, h: 2.2 }); fills.push(['door', x0 + bw / 2 - .5, y0 + .02]);
         }
@@ -88,6 +90,7 @@ export function buildVBlock(M) {
       if (k === 0) for (let i = 0; i < bays; i++) {
         const x0 = i * bw, kind = ground[i % ground.length];
         if (kind === 'rail') { B.box(M.wall, bw - .45, .45, .3, x0 + bw / 2, .22, -.3); rail(x0 + .25, .45, -.3, bw - .5); }
+        if (kind === 'fence') { B.box(M.wall, bw - .45, .3, .3, x0 + bw / 2, .15, -.3); rail(x0 + .25, .3, -.3, bw - .5, 1.5); B.box(M.dark, bw - .7, SH - .8, .05, x0 + bw / 2, (SH - .8) / 2, -CORR - .4); }
         if (kind === 'louvre') {
           const holes2 = [{ x: .6, y: .75, w: bw - 1.65, h: 1.55 }];
           B.push(x0 + .22, 0, -.55); B.wall(M.wall, bw - .45, SH - .45, .25, holes2); B.pop();
@@ -242,8 +245,11 @@ export function buildVBlock(M) {
   B.pop();
   B.box(M.wall, WW - CORR - .25, H, DEPTH - 2, WX0 + CORR + .25 + (WW - CORR - .25) / 2, H / 2, -2 - (DEPTH - 2) / 2);
   B.box(M.wall, CORR + .3, H, 2.6, WX0 + (CORR + .3) / 2, H / 2, -1.3);
-  // wing end: open corridors along the depth, ground floor open on columns
-  B.push(WX0, 0, -DEPTH, -Math.PI / 2); corridorFacade(DEPTH - 2.6, 3, ['open', 'open', 'open'], { piersAtGround: false }); B.pop();
+  // wing end (the car-park end, IMG_3858/3859): open galleries, steel railings between the ground-floor piers
+  B.push(WX0, 0, -DEPTH, -Math.PI / 2); corridorFacade(DEPTH - 2.6, 3, ['fence', 'fence', 'fence'], { piersAtGround: false }); B.pop();
+  // the "V" painted high on the corner pier by the road
+  { const v = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), new THREE.MeshStandardMaterial({ map: textTexture([{ text: 'V', size: 360, y: 300 }], { w: 512, h: 400, color: '#3a3430' }), transparent: true, roughness: .8 }));
+    v.position.set(WX0 - .03, 2 * SH + 1.6, -1.3); v.rotation.y = -Math.PI / 2; B.extra = (B.extra || []); B.extra.push(v); }
   beamStubs(-DEPTH, -2.6, (DEPTH - 2.6) / 3, WX0, 'z');
   // downpipes on the wing
   B.cyl(M.pipe, .065, .065, H + .5, TX0 - .25, H / 2, .2, 8);
@@ -261,17 +267,58 @@ export function buildVBlock(M) {
   B.push(XA, 0, CQ0, Math.PI / 2); corridorFacade(CQ0 - CQ1, 3, ['upper']); B.pop();           // tower end
   B.push(XB, 0, CQ1, -Math.PI / 2); corridorFacade(CQ0 - CQ1, 3, ['upper']); B.pop();          // gate end
   // ranges round the courtyard
-  B.box(M.wall, CX1 - TX0, H, BG - .25 - BACK, (TX0 + CX1) / 2, H / 2, (BG - .25 + BACK) / 2);            // back range
+  B.box(M.wall, CX1 - TX0, H, BG - .25 - BACK - CORR - .25, (TX0 + CX1) / 2, H / 2, (BG - .25 + BACK + CORR + .25) / 2);   // back range, behind its outer gallery
   B.box(M.wall, SL0 - .25 - TX0, H, -DEPTH - BG, (TX0 + SL0 - .25) / 2, H / 2, (-DEPTH + BG) / 2);        // tower-end range
   B.box(M.wall, CX1 - SL1 - .25, H, -DEPTH - BG, (SL1 + .25 + CX1) / 2, H / 2, (-DEPTH + BG) / 2);        // gate-end range
   // courtyard floor: worn concrete and grass
   B.box(M.paving, XB - XA, .08, CQ0 - CQ1, (XA + XB) / 2, .04, (CQ0 + CQ1) / 2);
-  // outer faces of the new ranges: plain punched windows
-  B.push(CX1, 0, BACK, Math.PI);
-  for (let k = 0; k < ST; k++) for (let i = 0; i < Math.floor((CX1 - TX0 - 1) / 5.3); i++) win(i * 5.3 + 1.6, k * SH + 1.0, .1, 2.2, 1.4, 2);
-  B.pop();
-  for (const [x, y] of [[-28, 4.6], [-20, 8], [-12, 4.6], [-6, 11.4]]) B.box(M.winFrame, .9, .6, .35, x, y, BACK - .18);
-  B.push(TX0, 0, BACK, -Math.PI / 2); for (let k = 0; k < ST; k++) for (let i = 0; i < 5; i++) win(i * 5.4 + 1.8, k * SH + 1.0, .1, 2.2, 1.4, 2); B.pop();
+  // back face (seen receding in IMG_3858/3859): open galleries with slotted parapets like the road side
+  B.push(CX1, 0, BACK, Math.PI); corridorFacade(CX1 - TX0, 5, ['louvre', 'door', 'louvre', 'louvre', 'louvre']); B.pop();
+  beamStubs(TX0, CX1, (CX1 - TX0) / 5, BACK - OV);
+  // ---------- far (car-park) corner, IMG_3858/3859: the block is a full square, as on the satellite ----------
+  // End face: the galleries carry on behind the wing, then a solid corner with pairs of small louvred
+  // vents on every floor and a roof edge that kinks up over it. The back face of the corner has arched
+  // balconies like the wing front.
+  {
+    const ZG = -28, KZ = BACK;                    // galleries run back to ZG, solid corner from ZG to the back
+    B.push(WX0, 0, ZG, -Math.PI / 2); corridorFacade(-DEPTH - ZG, 2, ['fence', 'fence'], { piersAtGround: false }); B.pop();
+    beamStubs(ZG, -DEPTH, (-DEPTH - ZG) / 2, WX0, 'z');
+    B.box(M.wall, TX0 - WX0 - CORR - .25, H, -DEPTH - ZG, (WX0 + CORR + .25 + TX0) / 2, H / 2, (-DEPTH + ZG) / 2);   // behind the galleries
+    B.box(M.wall, TX0 - WX0, H, ZG - KZ - 2.2, (WX0 + TX0) / 2, H / 2, (ZG + KZ + 2.2) / 2);                         // solid corner
+    for (let k = 0; k < ST; k++) {
+      const y = k * SH + 1.55;
+      B.push(WX0, 0, KZ + 2.2, -Math.PI / 2); for (const x of [1.6, 6.4]) smallLouvre(x, y, .02); B.pop();
+    }
+    B.box(M.trimDark, .04, H, .04, WX0, H / 2, ZG - .02);                        // construction joint
+    B.cyl(M.pipe, .065, .065, H + .5, WX0 - .18, H / 2, ZG - .3, 8);             // downpipe at the joint
+    // back face of the corner: two arched balconies per upper floor, grilled arches at ground
+    B.push(TX0, 0, KZ, Math.PI);
+    {
+      const W2 = TX0 - WX0, holes = [];
+      for (let k = 0; k < ST; k++) for (const xc of [W2 / 2 - 1.85, W2 / 2 + 1.85]) {
+        if (k === 0) holes.push({ x: xc - 1.25, y: .75, w: 2.5, h: 1.25, arch: true, g: true });
+        else holes.push({ x: xc - 1.3, y: k * SH + .02, w: 2.6, h: 1.5, arch: true, k });
+      }
+      B.wall(M.wall, W2, H, .4, holes);
+      for (const o of holes) {
+        if (o.g) { grille(B, M, o.x, o.y, -.18, o.w, o.h, true, .13); continue; }
+        const y = o.k * SH;
+        slottedParapet(B, M.parapet, M.parapet, o.x, y + .02, .03, o.w, .95, { slots: 1 });
+        B.box(M.parapet, o.w + .5, .38, .12, o.x + o.w / 2, y - .2, .04);
+        B.box(M.shade, o.w + .4, SH - .2, .2, o.x + o.w / 2, y + (SH - .2) / 2, -1.9);
+        win(o.x + .15, y + .95, -1.78, 1.45, 1.5);
+        B.box(M.shade, .2, o.h + o.w / 2, 1.8, o.x + .1, y + (o.h + o.w / 2) / 2, -1);
+        B.box(M.shade, .2, o.h + o.w / 2, 1.8, o.x + o.w - .1, y + (o.h + o.w / 2) / 2, -1);
+      }
+    }
+    B.pop();
+    // roof edge kinking up over the solid corner (a raised, sloping fascia)
+    const up = 1.6, run = 2.2, zK = ZG - 1;
+    B.box(M.trim, .5, up, zK - run - KZ + OV, WX0 - OV + .25, H + .78 + up / 2, (zK - run + KZ - OV) / 2);
+    const tilt = (x, zA, yA, zB, yB) => { const L = Math.hypot(zB - zA, yB - yA); B.add(M.trim, new THREE.BoxGeometry(.5, .5, L), new THREE.Matrix4().makeRotationX(Math.atan2(-(yB - yA), zB - zA)).setPosition(x, (yA + yB) / 2, (zA + zB) / 2)); };
+    tilt(WX0 - OV + .25, zK, H + .78 + .25, zK - run, H + .78 + up - .25);
+    B.box(M.trim, TX0 - WX0 - 2 + OV, up, .5, (WX0 - OV + TX0 - 2) / 2, H + .78 + up / 2, KZ - OV + .25);   // wraps the back corner
+  }
   B.push(CX1, 0, -DEPTH, Math.PI / 2); for (let k = 0; k < ST; k++) for (let i = 0; i < 5; i++) win(i * 5.4 + 1.8, k * SH + 1.0, .1, 2.2, 1.4, 2); B.pop();
   // switchback ramp: two lanes, each run climbs half a storey (IMG_3846/3847)
   {
@@ -303,12 +350,12 @@ export function buildVBlock(M) {
   B.box(M.shade, RX1 - RX0, .25, DEPTH, (RX0 + RX1) / 2, H + .1, -DEPTH / 2);
   roofEdge(RX0, 0, TX0, 0, 0, 1); roofEdge(TX0 + TW, 0, RX1, 0, 0, 1);
   // roof over the ranges round the courtyard, open over the courtyard itself
-  for (const [x0, x1, z0, z1] of [[TX0, CX1, -DEPTH, CQ0], [TX0, CX1, CQ1, BACK], [TX0, XA, CQ0, CQ1], [XB, CX1, CQ0, CQ1]]) {
+  for (const [x0, x1, z0, z1] of [[TX0, CX1, -DEPTH, CQ0], [TX0, CX1, CQ1, BACK], [TX0, XA, CQ0, CQ1], [XB, CX1, CQ0, CQ1], [WX0, TX0, -DEPTH, BACK]]) {
     B.box(M.roof, x1 - x0, .12, z0 - z1, (x0 + x1) / 2, H + .62, (z0 + z1) / 2);
     B.box(M.shade, x1 - x0, .25, z0 - z1, (x0 + x1) / 2, H + .1, (z0 + z1) / 2);
   }
-  roofEdge(RX0, -DEPTH, TX0, -DEPTH, 0, -1); roofEdge(TX0, BACK, RX1, BACK, 0, -1);
-  roofEdge(RX0, 0, RX0, -DEPTH, -1, 0); roofEdge(RX1, 0, RX1, BACK, 1, 0); roofEdge(TX0, -DEPTH, TX0, BACK, -1, 0);
+  roofEdge(RX0, BACK, RX1, BACK, 0, -1);
+  roofEdge(RX0, 0, RX0, BACK, -1, 0); roofEdge(RX1, 0, RX1, BACK, 1, 0);
   roofEdge(XA, CQ0, XB, CQ0, 0, -1); roofEdge(XA, CQ1, XB, CQ1, 0, 1);
   roofEdge(XA, CQ0, XA, CQ1, 1, 0); roofEdge(XB, CQ0, XB, CQ1, -1, 0);
   beamStubs(XA, XB, (XB - XA) / CB, CQ0 - OV); beamStubs(XA, XB, (XB - XA) / CB, CQ1);
@@ -351,6 +398,7 @@ export function buildVBlock(M) {
   }));
   sign.position.set(TX0 + TW / 2, 5.45, TF + .015);
   group.add(sign);
+  for (const e of B.extra || []) group.add(e);
   return group;
 }
 
